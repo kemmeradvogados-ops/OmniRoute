@@ -514,3 +514,61 @@ def test_falha_na_auditoria_nao_tira_o_texto_do_advogado():
                             estado=_EstadoQuebrado(), ocr=False, segundos=0)
     assert "erro" not in lido, lido
     assert lido["folhas_na_peca"] == 1
+
+
+# ----------------------------- o diagnostico -----------------------------
+#
+# Serve para descobrir COMO um portal novo entrega a peca sem adivinhar. Se o
+# visualizador trouxer imagem por folha em vez de documento, isso aparece na
+# primeira corrida e o adaptador nasce sabendo, em vez de custar uma
+# autenticacao para descobrir que o palpite estava errado.
+
+def test_o_diagnostico_conta_os_tipos_que_a_tela_buscou():
+    from justica_mcp.captura import CapturaDeDocumento
+
+    pagina, guarda = _Pagina(), _guarda_liberando("http://x/")
+    with CapturaDeDocumento(pagina, guarda) as captura:
+        pagina.pedir(_Rota(_Pedido("http://x/a"), _Resposta("image/png", b"\x89PNG")))
+        pagina.pedir(_Rota(_Pedido("http://x/b"), _Resposta("image/png", b"\x89PNG")))
+        pagina.pedir(_Rota(_Pedido("http://x/c"), _Resposta("text/html", b"<html>")))
+
+    assert captura.tipos_vistos == {"image/png": 2, "text/html": 1}
+
+
+def test_o_diagnostico_nao_guarda_endereco_nenhum():
+    """Endereco de documento carrega identificador e as vezes o proprio
+    numero do processo, e este relato e feito para ser colado numa conversa."""
+    from justica_mcp.captura import CapturaDeDocumento, porque_nao_veio
+
+    pagina, guarda = _Pagina(), _guarda_liberando("http://x/")
+    with CapturaDeDocumento(pagina, guarda) as captura:
+        pagina.pedir(_Rota(_Pedido("http://x/0809090-88.2023.8.19.0001.png"),
+                           _Resposta("image/png", b"\x89PNG")))
+
+    assert "0809090" not in str(captura.tipos_vistos)
+    assert "0809090" not in porque_nao_veio(captura)
+
+
+def test_quando_nada_veio_a_frase_diz_o_que_a_tela_buscou():
+    from justica_mcp.captura import CapturaDeDocumento, porque_nao_veio
+
+    pagina, guarda = _Pagina(), _guarda_liberando("http://x/")
+    with CapturaDeDocumento(pagina, guarda) as captura:
+        pagina.pedir(_Rota(_Pedido("http://x/f1"), _Resposta("image/tiff", b"II*")))
+        pagina.pedir(_Rota(_Pedido("http://x/f2"), _Resposta("image/tiff", b"II*")))
+
+    frase = porque_nao_veio(captura)
+    assert "A tela buscou" in frase
+    assert "image/tiff (2)" in frase
+
+
+def test_com_peca_capturada_a_frase_continua_vazia():
+    """Diagnostico e para quando falta, e nao ruido quando deu certo."""
+    from justica_mcp.captura import CapturaDeDocumento, porque_nao_veio
+
+    pagina, guarda = _Pagina(), _guarda_liberando("http://x/")
+    with CapturaDeDocumento(pagina, guarda) as captura:
+        pagina.pedir(_Rota(_Pedido("http://x/peca.pdf"),
+                           _Resposta("application/pdf", _pdf_curto())))
+
+    assert porque_nao_veio(captura) == ""

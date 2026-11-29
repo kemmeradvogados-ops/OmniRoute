@@ -115,6 +115,15 @@ class CapturaDeDocumento:
         self.peca: Optional[PecaEmMemoria] = None
         self.endereco: str = ""
         self.recusas: list[str] = []
+        # QUAIS TIPOS A TELA BUSCOU, e quantas vezes cada um. Serve para
+        # descobrir COMO um portal novo entrega a peca sem adivinhar: se o
+        # visualizador trouxer imagem por folha em vez de documento, isso
+        # aparece aqui na primeira corrida, e o adaptador nasce sabendo.
+        #
+        # SO O TIPO, nunca o endereco. Endereco de documento carrega
+        # identificador e as vezes o proprio numero do processo, e este
+        # relato e feito para ser colado numa conversa.
+        self.tipos_vistos: dict = {}
         self._interceptando = False
 
     # ----------------------------- ciclo -----------------------------
@@ -169,6 +178,9 @@ class CapturaDeDocumento:
         cabecalhos = {k.lower(): v for k, v in (resposta.headers or {}).items()}
         tipo = cabecalhos.get("content-type", "")
 
+        principal = tipo_principal(tipo) or "(sem tipo)"
+        self.tipos_vistos[principal] = self.tipos_vistos.get(principal, 0) + 1
+
         if not tipo_de_documento(tipo, self._tipos):
             return rota.fulfill(response=resposta)
 
@@ -219,9 +231,19 @@ def porque_nao_veio(captura: "CapturaDeDocumento") -> str:
         return ""
     if captura.recusas:
         return "; ".join(captura.recusas[:3])
-    return ("nenhuma requisicao da tela trouxe documento. O clique pode ter "
-            "aberto outra coisa, ou o portal pode entregar a peca por um "
-            "caminho que ainda nao foi lido nesta tela.")
+    frase = ("nenhuma requisicao da tela trouxe documento. O clique pode ter "
+             "aberto outra coisa, ou o portal pode entregar a peca por um "
+             "caminho que ainda nao foi lido nesta tela.")
+    if captura.tipos_vistos:
+        # O QUE A TELA BUSCOU responde a pergunta seguinte antes de ela ser
+        # feita: num portal que entrega imagem por folha, por exemplo, a
+        # contagem mostra isso e o adaptador nasce sabendo.
+        contagem = ", ".join(
+            f"{tipo} ({quantas})"
+            for tipo, quantas in sorted(captura.tipos_vistos.items(),
+                                        key=lambda par: -par[1])[:8])
+        frase += f" A tela buscou: {contagem}."
+    return frase
 
 
 # ==========================================================================
