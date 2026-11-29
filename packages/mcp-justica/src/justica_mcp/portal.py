@@ -9232,3 +9232,145 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+# ==========================================================================
+# LER UMA PECA NA TELA, SEM BAIXAR
+#
+# Porta de entrada da funcionalidade desenhada em 28/11/2026. Mesmo formato da
+# consulta estruturada: autentica uma vez, faz o trabalho dentro da sessao
+# aberta e devolve dados, sem imprimir nada.
+#
+# PROVENIENCIA DO DESENHO, informada pelo advogado em 29/11/2026: no portal, a
+# copia integral do processo so aparece DEPOIS do preparo da copia, que e
+# assincrono; mas CADA DOCUMENTO pode ser selecionado nos andamentos. E por
+# isso que ler uma peca nao precisa esperar o preparo, e e essa diferenca que
+# torna esta funcao possivel onde o download inteiro levaria horas.
+# ==========================================================================
+
+
+def ler_peca_estruturada(
+    tribunal: str,
+    sistema: str,
+    numero_processo: str,
+    *,
+    peca: str = "",
+    aceitar_termo: bool = False,
+    cofre: Optional[Cofre] = None,
+    estado: Optional[Estado] = None,
+    solicitante: Optional[str] = None,
+    ocr: bool = True,
+    segundos: int = 45,
+) -> dict:
+    """Le o TEXTO de uma peca, sem baixar e sem gravar arquivo.
+
+    O endereco e o perfil vem do ambiente, como na consulta: o agente nao deve
+    precisar saber o endereco do portal nem ter como apontar a autenticacao
+    para outro lugar.
+
+    O AVISO DE RESPONSABILIDADE do PJe (resolucao nº. 121 do Conselho Nacional
+    de Justica) so e aceito quando `aceitar_termo` vier verdadeiro, e esse
+    aceite e ato do advogado: pede-se a ele em palavras, nunca se decide aqui.
+    """
+    import io
+    from contextlib import redirect_stderr, redirect_stdout
+
+    from .core.acesso import autenticado_habilitado, config_portal
+
+    if not autenticado_habilitado():
+        raise PermissionError(
+            "Acesso autenticado desligado. Ligar permite que o agente dispare "
+            "autenticacao real no tribunal com a credencial do advogado, e isso "
+            "e decisao do operador. Para habilitar, defina no .env: "
+            "JUSTICA_ACESSO_AUTENTICADO=1"
+        )
+
+    identidade = Identidade(tribunal, sistema)
+    if identidade.sistema != "pje":
+        raise NotImplementedError(
+            f"A leitura de peca na tela ainda nao tem adaptador para "
+            f"{identidade.sistema!r}. Ha adaptador para 'pje'. Os demais "
+            "portais entram pela mesma porta, cada um com o seu adaptador.")
+
+    config = config_portal(tribunal, sistema)
+
+    from .core.cnj import parse_numero
+
+    numero = parse_numero(numero_processo)
+    endereco = config.url_do_grau(numero.grau)
+    if not endereco:
+        raise RuntimeError(
+            f"O numero informado e de segunda instancia e {config.rotulo} nao "
+            f"tem endereco de segundo grau configurado. Para configurar, no "
+            f".env: JUSTICA_PORTAL_{tribunal.upper()}_{sistema.upper()}"
+            "_2G_URL=https://...")
+
+    # GRAVA A TELA, pelo mesmo motivo da consulta: uma autenticacao paga sem
+    # prova do que havia na tela faz a pergunta seguinte custar outra.
+    from .telas import ligar_gravacao
+
+    ligar_gravacao()
+    guardado: dict = {}
+
+    def capturar(pagina, guarda, estado_local, identidade_viva):
+        from .pje import (ConsultaPJeIndisponivel, abrir_processo,
+                          buscar_autenticado, ler_peca_dos_autos,
+                          parece_aviso_de_responsabilidade)
+
+        try:
+            buscar_autenticado(pagina, guarda, numero, endereco, segundos)
+        except ConsultaPJeIndisponivel as exc:
+            guardado["erro"] = str(exc)
+            return 1
+
+        try:
+            aba, avisos = abrir_processo(
+                pagina, guarda, numero, aceitar_termo=aceitar_termo,
+                segundos=segundos)
+        except ConsultaPJeIndisponivel as exc:
+            guardado["erro"] = str(exc)
+            return 1
+
+        if aba is None:
+            # O ACEITE E ATO DO ADVOGADO. Devolver o texto do aviso e o que
+            # permite a ele decidir; decidir por ele seria praticar o ato.
+            de_responsabilidade = [a for a in avisos
+                                   if parece_aviso_de_responsabilidade(a)]
+            guardado["erro"] = (
+                "Os autos nao abriram porque o portal pediu um aceite que nao "
+                "foi dado.")
+            guardado["avisos"] = avisos
+            guardado["aviso_de_responsabilidade"] = bool(de_responsabilidade)
+            return 1
+
+        try:
+            lido = ler_peca_dos_autos(
+                aba, guarda, peca=peca,
+                contexto=getattr(pagina, "context", None),
+                estado=estado_local, solicitante=solicitante,
+                tribunal=identidade_viva.tribunal,
+                sistema=identidade_viva.sistema,
+                numero=numero.formatado, ocr=ocr)
+        except ConsultaPJeIndisponivel as exc:
+            guardado["erro"] = str(exc)
+            return 1
+
+        if "erro" in lido:
+            guardado["erro"] = lido["erro"]
+            guardado["detalhe"] = lido.get("motivo", "")
+            return 1
+        guardado["dados"] = lido
+        return 0
+
+    saida, erros = io.StringIO(), io.StringIO()
+    with redirect_stdout(saida), redirect_stderr(erros):
+        codigo = autenticar(
+            endereco, tribunal, sistema, confirmado=True,
+            perfil=config.perfil_do_grau(numero.grau),
+            oculto=True, cofre=cofre, estado=estado, apos_autenticar=capturar,
+        )
+    if "dados" not in guardado:
+        raise RuntimeError(
+            guardado.get("erro")
+            or _porque_parou(erros.getvalue(), saida.getvalue(), codigo))
+    return guardado["dados"]

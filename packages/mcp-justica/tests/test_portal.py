@@ -10476,3 +10476,105 @@ def test_recados_diferentes_continuam_todos():
 
     recados = _mensagens_de_erro(_Tela())
     assert len(recados) == len(set(recados)) > 1, recados
+
+
+# --------------------------------------------------------------------------
+# A porta de entrada da leitura de peca sem baixar.
+#
+# PROVENIENCIA, informada pelo advogado em 29/11/2026: no portal a copia
+# integral so aparece DEPOIS do preparo da copia, que e assincrono, mas CADA
+# DOCUMENTO pode ser selecionado nos andamentos. E por isso que ler uma peca
+# nao precisa esperar o preparo.
+
+@pytest.fixture
+def leitura_sem_navegador(monkeypatch):
+    """Anota com que endereco e perfil a leitura autenticaria."""
+    from justica_mcp.telas import VARIAVEL_DA_GRAVACAO
+
+    monkeypatch.setenv("JUSTICA_ACESSO_AUTENTICADO", "1")
+    monkeypatch.setenv(VARIAVEL_DA_GRAVACAO, "")
+    registro: dict = {}
+
+    def autenticar(url, tribunal, sistema, *, perfil=None, **resto):
+        registro["url"] = url
+        registro["perfil"] = perfil
+        registro["apos"] = resto.get("apos_autenticar")
+        return 0
+
+    monkeypatch.setattr("justica_mcp.portal.autenticar", autenticar)
+    return registro
+
+
+def test_a_leitura_de_peca_recusa_portal_sem_adaptador(monkeypatch,
+                                                       leitura_sem_navegador):
+    from justica_mcp.portal import ler_peca_estruturada
+
+    _portal_configurado(monkeypatch, tribunal="TJRJ", sistema="dcp",
+                        url="https://portal.exemplo/", perfil="ADV")
+
+    with pytest.raises(NotImplementedError) as erro:
+        ler_peca_estruturada("TJRJ", "dcp", PRIMEIRO_GRAU_RJ)
+    assert "'pje'" in str(erro.value)
+    assert "url" not in leitura_sem_navegador, "autenticou sem adaptador"
+
+
+def test_a_leitura_de_peca_exige_acesso_autenticado_ligado(monkeypatch):
+    from justica_mcp.portal import ler_peca_estruturada
+
+    monkeypatch.delenv("JUSTICA_ACESSO_AUTENTICADO", raising=False)
+    with pytest.raises(PermissionError):
+        ler_peca_estruturada("TJRJ", "pje", PRIMEIRO_GRAU_RJ)
+
+
+def test_a_leitura_de_peca_escolhe_o_endereco_pelo_grau(monkeypatch,
+                                                        leitura_sem_navegador):
+    """Mesma regra da consulta: o grau sai do numero."""
+    from justica_mcp.portal import ler_peca_estruturada
+
+    _portal_configurado(monkeypatch, tribunal="TJRJ", sistema="pje",
+                        url="https://pje1g.exemplo/", perfil="RJ1",
+                        url_2g="https://pje2g.exemplo/", perfil_2g="RJ2")
+
+    with pytest.raises(RuntimeError):
+        ler_peca_estruturada("TJRJ", "pje", SEGUNDO_GRAU_RJ)
+    assert leitura_sem_navegador["url"] == "https://pje2g.exemplo/"
+    assert leitura_sem_navegador["perfil"] == "RJ2"
+
+
+def test_sem_segundo_grau_a_leitura_recusa_antes_de_autenticar(
+        monkeypatch, leitura_sem_navegador):
+    from justica_mcp.portal import ler_peca_estruturada
+
+    _portal_configurado(monkeypatch, tribunal="TJRJ", sistema="pje",
+                        url="https://pje1g.exemplo/", perfil="RJ1")
+
+    with pytest.raises(RuntimeError) as erro:
+        ler_peca_estruturada("TJRJ", "pje", SEGUNDO_GRAU_RJ)
+    assert "JUSTICA_PORTAL_TJRJ_PJE_2G_URL" in str(erro.value)
+    assert "url" not in leitura_sem_navegador, (
+        "autenticou mesmo sem endereco de segundo grau")
+
+
+def test_a_leitura_grava_a_tela_antes_de_autenticar():
+    """Autenticacao paga sem prova do que havia na tela faz a pergunta
+    seguinte custar outra."""
+    import inspect
+
+    from justica_mcp.portal import ler_peca_estruturada
+
+    fonte = inspect.getsource(ler_peca_estruturada)
+    assert "ligar_gravacao()" in fonte
+    assert fonte.index("ligar_gravacao()") < fonte.index("codigo = autenticar(")
+
+
+def test_a_leitura_nao_aceita_o_termo_por_conta_propria():
+    """O aceite do aviso de responsabilidade e ato do advogado."""
+    import inspect
+
+    from justica_mcp.portal import ler_peca_estruturada
+
+    assinatura = inspect.signature(ler_peca_estruturada)
+    assert assinatura.parameters["aceitar_termo"].default is False
+    fonte = inspect.getsource(ler_peca_estruturada)
+    assert "aceitar_termo=aceitar_termo" in fonte, (
+        "o aceite precisa vir de quem chamou, e nao ser decidido aqui")
