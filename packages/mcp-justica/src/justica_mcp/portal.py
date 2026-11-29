@@ -9249,6 +9249,126 @@ if __name__ == "__main__":
 # ==========================================================================
 
 
+
+
+def reconhecer_pasta_digital(tribunal: str, numero_processo: str, *,
+                             cofre=None, estado=None, segundos: int = 45) -> dict:
+    """Abre a Pasta Digital do e-SAJ e relata a ESTRUTURA dela.
+
+    Existe porque o adaptador do e-SAJ tem uma metade conhecida e uma
+    desconhecida, e a desconhecida nao e codigo, e TELA: ninguem gravou a
+    arvore de documentos da Pasta Digital. O download sempre marcou "Todas" e
+    levou tudo, entao nunca precisou saber como UM documento se chama la.
+
+    Gasta uma tentativa de autenticacao, igual a leitura, e de proposito: o
+    retorno e saber, com tela na mao, o que a enumeracao generica achou.
+    Escrever um seletor de memoria gastaria a mesma tentativa para falhar na
+    tela errada.
+
+    SO ESTRUTURA SAI DAQUI. Contagens, nomes de elemento do portal e por qual
+    candidato cada item apareceu. Rotulo de documento e dado do processo e
+    fica de fora, porque este relato e feito para ser colado em conversa.
+    """
+    if not autenticado_habilitado():
+        raise PermissionError(
+            "Acesso autenticado desligado. Ligar permite que o agente dispare "
+            "autenticacao real no tribunal com a credencial do advogado, e isso "
+            "e decisao do operador. Para habilitar, defina no .env: "
+            "JUSTICA_ACESSO_AUTENTICADO=1"
+        )
+
+    identidade = Identidade(tribunal, "esaj")
+    config = config_portal(tribunal, "esaj")
+
+    from .core.cnj import parse_numero
+
+    numero = parse_numero(numero_processo)
+    endereco = config.url_do_grau(numero.grau)
+    if not endereco:
+        raise RuntimeError(
+            f"O numero informado e de segunda instancia e {config.rotulo} nao "
+            f"tem endereco de segundo grau configurado. Para configurar, no "
+            f".env: JUSTICA_PORTAL_{tribunal.upper()}_ESAJ_2G_URL=https://...")
+
+    from .telas import ligar_gravacao
+
+    ligar_gravacao()
+    guardado: dict = {}
+
+    def capturar(pagina, guarda, estado_local, identidade_viva):
+        from .esaj import ConsultaESAJIndisponivel, aba_da_pasta
+        from .esaj import buscar as buscar_esaj
+        from .esaj import relatar_a_pasta
+
+        try:
+            buscar_esaj(pagina, guarda, numero, segundos)
+            aba = aba_da_pasta(pagina, guarda, segundos)
+        except ConsultaESAJIndisponivel as exc:
+            guardado["erro"] = str(exc)
+            return 1
+        guardado["dados"] = relatar_a_pasta(aba)
+        return 0
+
+    saida, erros = io.StringIO(), io.StringIO()
+    with redirect_stdout(saida), redirect_stderr(erros):
+        codigo = autenticar(
+            endereco, tribunal, "esaj", confirmado=True,
+            perfil=config.perfil_do_grau(numero.grau),
+            oculto=True, cofre=cofre, estado=estado, apos_autenticar=capturar,
+        )
+    if "dados" not in guardado:
+        raise RuntimeError(
+            guardado.get("erro")
+            or _porque_parou(erros.getvalue(), saida.getvalue(), codigo))
+    return guardado["dados"]
+
+def _ler_peca_no_esaj(pagina, guarda, estado_local, identidade, *, numero,
+                      peca, solicitante, ocr, segundos, guardado) -> int:
+    """O caminho do e-SAJ ate o texto de uma peca.
+
+    O e-SAJ tem uma particularidade que o PJe nao tem: o conteudo das pecas
+    NAO mora na pagina do processo, e sim na Pasta Digital, que e outra
+    aplicacao do portal. Entao o adaptador tem um passo a mais, que e
+    atravessar para la.
+
+    NAO ACEITA TERMO, e isso nao e esquecimento. A Pasta Digital nao contem o
+    botao de ciencia: ele fica na pagina do processo e segue barrado pelo
+    termo de risco. Se o portal mostrar aviso de intimacao pendente, o
+    programa para e chama o advogado, porque o "Ok" desses avisos fica a um
+    passo de dar ciencia, e ciencia dispara prazo.
+    """
+    from .esaj import ConsultaESAJIndisponivel
+    from .esaj import buscar as buscar_esaj
+    from .esaj import ler_peca_na_pasta
+
+    try:
+        buscar_esaj(pagina, guarda, numero, segundos)
+    except ConsultaESAJIndisponivel as exc:
+        guardado["erro"] = str(exc)
+        return 1
+
+    try:
+        lido = ler_peca_na_pasta(
+            pagina, guarda, peca=peca, estado=estado_local,
+            solicitante=solicitante, tribunal=identidade.tribunal,
+            sistema=identidade.sistema, numero=numero.formatado, ocr=ocr,
+            segundos=segundos)
+    except ConsultaESAJIndisponivel as exc:
+        guardado["erro"] = str(exc)
+        return 1
+
+    if "erro" in lido:
+        guardado["erro"] = lido["erro"]
+        guardado["detalhe"] = lido.get("motivo", "")
+        # O RELATO DA PASTA VAI JUNTO COM A RECUSA. A autenticacao ja foi
+        # paga; sem ele, descobrir por que a peca nao foi achada custaria
+        # outra.
+        if lido.get("pasta"):
+            guardado["pasta"] = lido["pasta"]
+        return 1
+    guardado["dados"] = lido
+    return 0
+
 def ler_peca_estruturada(
     tribunal: str,
     sistema: str,
@@ -9286,10 +9406,15 @@ def ler_peca_estruturada(
         )
 
     identidade = Identidade(tribunal, sistema)
-    if identidade.sistema != "pje":
+    # UM MIOLO, UM ADAPTADOR POR PORTAL. O que varia de um para outro e so
+    # como se chega ao documento; a captura, o texto e o reconhecimento
+    # optico sao os mesmos, e vivem em `captura.py`.
+    ADAPTADORES_DE_LEITURA = ("pje", "esaj")
+    if identidade.sistema not in ADAPTADORES_DE_LEITURA:
         raise NotImplementedError(
             f"A leitura de peca na tela ainda nao tem adaptador para "
-            f"{identidade.sistema!r}. Ha adaptador para 'pje'. Os demais "
+            f"{identidade.sistema!r}. Ha adaptador para "
+            f"{', '.join(repr(s) for s in ADAPTADORES_DE_LEITURA)}. Os demais "
             "portais entram pela mesma porta, cada um com o seu adaptador.")
 
     config = config_portal(tribunal, sistema)
@@ -9313,6 +9438,12 @@ def ler_peca_estruturada(
     guardado: dict = {}
 
     def capturar(pagina, guarda, estado_local, identidade_viva):
+        if identidade_viva.sistema == "esaj":
+            return _ler_peca_no_esaj(
+                pagina, guarda, estado_local, identidade_viva,
+                numero=numero, peca=peca, solicitante=solicitante, ocr=ocr,
+                segundos=segundos, guardado=guardado)
+
         from .pje import (ConsultaPJeIndisponivel, abrir_processo,
                           buscar_autenticado, ler_peca_dos_autos,
                           parece_aviso_de_responsabilidade)
@@ -9370,7 +9501,14 @@ def ler_peca_estruturada(
             oculto=True, cofre=cofre, estado=estado, apos_autenticar=capturar,
         )
     if "dados" not in guardado:
-        raise RuntimeError(
-            guardado.get("erro")
-            or _porque_parou(erros.getvalue(), saida.getvalue(), codigo))
+        motivo = (guardado.get("erro")
+                  or _porque_parou(erros.getvalue(), saida.getvalue(), codigo))
+        # O RELATO DA PASTA SOBE COM A RECUSA. A autenticacao ja foi paga; sem
+        # ele, descobrir por que a peca nao foi achada custaria outra. Sao
+        # contagens e nomes de elemento do portal, nunca rotulo de documento:
+        # `relatar_a_pasta` cuida disso, e um teste confere.
+        pasta = guardado.get("pasta")
+        if pasta:
+            motivo = f"{motivo} A Pasta Digital relatou: {pasta}."
+        raise RuntimeError(motivo)
     return guardado["dados"]

@@ -1397,3 +1397,328 @@ def copiar_autos_pelo_visualizador(
             erro = f"{erro} A gravacao imediata falhou antes: {registro['erro']}."
         return {"situacao": "download_perdido", "detalhe": erro, "janela": janela}
     return {"situacao": "gravada", "arquivo": str(arquivo), "janela": janela}
+
+
+# ==========================================================================
+# LER PECA SEM BAIXAR, NO E-SAJ
+#
+# O miolo da leitura e comum a todos os portais e vive em `captura.py`. O que
+# muda aqui e so como se chega ao documento, e o e-SAJ tem uma particularidade
+# que decide o desenho inteiro:
+#
+# O CONTEUDO DAS PECAS NAO MORA NA PAGINA DO PROCESSO. Mora na Pasta Digital,
+# que e OUTRA aplicacao do portal (`/pastadigital/`), aberta por uma pagina de
+# passagem que carrega um `ticket` de sessao. Abrir essa pasta ja esta provado
+# em campo, em 22/09/2026, e e o que `abrir_pasta_digital` faz.
+#
+# O QUE NAO ESTA PROVADO, e por isso nao e inventado aqui: como UM documento e
+# listado e escolhido dentro da Pasta Digital. Nao ha tela gravada da arvore de
+# documentos dela. O download usa "Todas" e leva tudo, entao nunca precisou
+# saber disso.
+#
+# A tentacao seria escrever um seletor plausivel e descobrir em campo que ele
+# nao existe, gastando uma autenticacao da conta do escritorio para falhar na
+# tela errada. Foi exatamente o preco que a consulta autenticada do e-SAJ se
+# recusou a pagar, e a recusa dela esta documentada como deliberada.
+#
+# Entao a escolha aqui NAO vem de seletor escrito de memoria: vem dos itens que
+# a tela de verdade apresenta, enumerados na hora, e o pedido do advogado casa
+# com o que estiver la. Item sem identificador e sem texto unico nao vira
+# clique: posicao na lista nao e seletor. Isso e o mesmo limite que o projeto
+# acordou para a relocalizacao automatica de elemento, e vale aqui pelo mesmo
+# motivo: numa tela de tribunal, clicar no que ninguem conferiu pode dar
+# ciencia.
+# ==========================================================================
+
+# Candidatos a item de documento. Lista aberta de proposito: ela nao afirma
+# como a Pasta Digital desenha a arvore, ela PROCURA o que for clicavel e
+# deixa o relato dizer o que apareceu. O reconhecimento de campo e que vai
+# estreitar isto, com tela na mao.
+CANDIDATOS_A_ITEM = (
+    "a[href]",
+    "[onclick]",
+    "li[id]",
+    "[role='treeitem']",
+    "[role='link']",
+)
+
+# Teto de itens enumerados. Processo grande tem centenas de pecas, e ler todas
+# para escolher uma e barato; o teto existe so para a corrida nao ficar presa
+# numa tela que desenha milhares de nos.
+TETO_DE_ITENS = 600
+
+
+def seletor_do_item(item: dict) -> str:
+    """O seletor de UM item da Pasta Digital, ou nada.
+
+    Ordem: identificador declarado pelo portal primeiro, texto exato depois.
+
+    NAO HA TERCEIRA OPCAO, e a ausencia dela e a regra, nao um buraco. Um
+    seletor por posicao (`nth=2`) casaria com qualquer coisa que estivesse
+    naquele lugar depois que a tela mudasse, e o clique cairia no que ninguem
+    conferiu.
+    """
+    identificador = (item.get("identificador") or "").strip()
+    if identificador:
+        return f"#{identificador}"
+    rotulo = (item.get("rotulo") or "").strip()
+    if rotulo:
+        return f'text="{rotulo}"'
+    raise ValueError(
+        "Item da Pasta Digital sem identificador e sem texto: nao da para "
+        "nomear um alvo que a trava consiga conferir. Rode o reconhecimento "
+        "da Pasta Digital e me diga o que a tela mostra.")
+
+
+def alvo_na_pasta(itens: list, pedido: str = "") -> dict:
+    """Escolhe UM documento entre os que a Pasta Digital realmente apresenta.
+
+    Diferenca deliberada em relacao ao PJe: la, pedido em branco quer dizer "a
+    mais antiga", porque a linha do tempo tem ordem conhecida e conferida em
+    campo. A Pasta Digital NAO tem ordem conhecida, e inventar uma faria o
+    programa escolher sozinho a peca que o advogado vai ler. Em branco,
+    recusa.
+    """
+    if not itens:
+        raise ConsultaESAJIndisponivel(
+            "A Pasta Digital abriu e nenhum item clicavel foi reconhecido "
+            "nela. Rode o reconhecimento da Pasta Digital para eu saber como "
+            "esta tela se chama por dentro.")
+
+    disponiveis = [i for i in itens if i.get("habilitado", True)]
+    rotulos = [
+        (i.get("identificador") or i.get("rotulo") or "").strip()
+        for i in disponiveis
+    ]
+    lista = ", ".join(r for r in rotulos if r) or "nenhum com nome legivel"
+
+    procurado = (pedido or "").strip()
+    if not procurado:
+        raise ConsultaESAJIndisponivel(
+            "No e-SAJ preciso saber QUAL peca ler: a Pasta Digital nao tem "
+            f"ordem conhecida para eu escolher sozinho. Ha: {lista}.")
+
+    for item in disponiveis:
+        if procurado in (
+            (item.get("identificador") or "").strip(),
+            (item.get("rotulo") or "").strip(),
+        ):
+            # A lista de proibidos e a MESMA do download, e nao uma copia.
+            # Copia diverge: tres listas de seletor de recado divergiram nesta
+            # semana, e a unica que sabia a classe certa nao era a que
+            # imprimia.
+            seletor = seletor_do_item(item)
+            if seletor in NUNCA_CLICAR or f"#{procurado}" in NUNCA_CLICAR:
+                raise ConsultaESAJIndisponivel(
+                    f"{seletor} esta na lista de alvos que este programa nunca "
+                    "clica, e a leitura usa a mesma lista do download.")
+            escolhido = dict(item)
+            escolhido["seletor"] = seletor
+            return escolhido
+
+    raise ConsultaESAJIndisponivel(
+        f"Nao achei {procurado!r} na Pasta Digital. Ha: {lista}.")
+
+
+def _rotulo_do_item(alvo: Any) -> str:
+    """O texto que o advogado le no item, ou o nome acessivel dele.
+
+    Por que nao so `inner_text`: o relato de campo de 22/09/2026 mostrou que
+    os botoes da barra da Pasta Digital nao tem texto nenhum, sao icones, e os
+    seletores por texto nao achavam nada embora o operador visse as palavras
+    na tela. O que ele le e a legenda, que mora no nome acessivel.
+    """
+    for leitura in ("inner_text", None):
+        try:
+            if leitura:
+                texto = (alvo.inner_text() or "").strip()
+            else:
+                texto = (alvo.get_attribute("aria-label")
+                         or alvo.get_attribute("title") or "").strip()
+        except Exception:
+            continue
+        if texto:
+            return " ".join(texto.split())[:120]
+    return ""
+
+
+def _desligado(alvo: Any) -> bool:
+    for atributo in ("disabled", "aria-disabled"):
+        try:
+            valor = alvo.get_attribute(atributo)
+        except Exception:
+            continue
+        if valor is not None and valor.lower() not in ("false", "0"):
+            return True
+    try:
+        return not alvo.is_enabled()
+    except Exception:
+        return False
+
+
+def itens_da_pasta(pagina: Any, teto: int = TETO_DE_ITENS) -> list[dict]:
+    """Enumera os itens clicaveis da Pasta Digital, lendo a tela aberta.
+
+    NAO AFIRMA como a Pasta Digital se desenha: procura os candidatos e relata
+    o que achou. O identificador vem do proprio item ou do primeiro ancestral
+    que tenha um, porque a arvore costuma pendurar o `id` no `li` e o clique
+    no `a` de dentro.
+
+    Item sem identificador e sem texto fica na lista do mesmo jeito: omiti-lo
+    faria o relato mentir sobre o que ha na tela. Ele so nao vira alvo, e quem
+    barra isso e `seletor_do_item`.
+    """
+    vistos: list[dict] = []
+    conhecidos: set[tuple] = set()
+    for candidato in CANDIDATOS_A_ITEM:
+        try:
+            alvos = pagina.locator(candidato)
+            quantos = min(alvos.count(), teto)
+        except Exception:
+            continue
+        for posicao in range(quantos):
+            alvo = alvos.nth(posicao)
+            try:
+                identificador = (alvo.get_attribute("id") or "").strip()
+                if not identificador:
+                    # O `id` costuma ficar no ancestral que embrulha a linha.
+                    try:
+                        identificador = (alvo.evaluate(
+                            "n => { const p = n.closest('[id]');"
+                            " return p ? p.id : ''; }") or "").strip()
+                    except Exception:
+                        identificador = ""
+                rotulo = _rotulo_do_item(alvo)
+            except Exception:
+                continue
+            chave = (identificador, rotulo)
+            if chave == ("", "") or chave in conhecidos:
+                continue
+            conhecidos.add(chave)
+            vistos.append({
+                "indice": len(vistos),
+                "identificador": identificador,
+                "rotulo": rotulo,
+                "habilitado": not _desligado(alvo),
+                "achado_por": candidato,
+            })
+            if len(vistos) >= teto:
+                return vistos
+    return vistos
+
+
+def relatar_a_pasta(pagina: Any, teto: int = TETO_DE_ITENS) -> dict:
+    """O reconhecimento da Pasta Digital, para colar em conversa.
+
+    ESTRUTURA, E NAO CONTEUDO. Ele conta itens, diz por qual candidato cada um
+    apareceu e lista os identificadores, que sao nomes de elemento do portal.
+    O ROTULO FICA DE FORA: rotulo de documento e dado do processo, e o relato
+    e feito para ser colado em conversa.
+
+    E este relato que vai dizer, com tela na mao, como a arvore da Pasta
+    Digital se chama por dentro. Enquanto ele nao rodar em campo, o adaptador
+    enumera generico de proposito, e recusa o que nao puder nomear.
+    """
+    from .portal import endereco_sem_dado
+
+    itens = itens_da_pasta(pagina, teto=teto)
+    por_candidato: dict[str, int] = {}
+    for item in itens:
+        por_candidato[item["achado_por"]] = por_candidato.get(
+            item["achado_por"], 0) + 1
+    return {
+        "itens": len(itens),
+        "com_identificador": sum(1 for i in itens if i["identificador"]),
+        "so_com_texto": sum(1 for i in itens
+                            if not i["identificador"] and i["rotulo"]),
+        "desligados": sum(1 for i in itens if not i["habilitado"]),
+        "por_candidato": por_candidato,
+        "identificadores": [i["identificador"] for i in itens
+                            if i["identificador"]][:80],
+        "endereco": endereco_sem_dado(getattr(pagina, "url", "") or "", 90),
+    }
+
+
+def aba_da_pasta(pagina: Any, guarda: Any, segundos: int = 30) -> Any:
+    """A aba da Pasta Digital, ou uma recusa que diz o que apareceu.
+
+    `abrir_pasta_digital` devolve LISTA, de proposito: a aba que ele abre
+    morre, e as que sobram sao colhidas por diferenca. Supor que sobra
+    exatamente uma seria voltar a supor. Aqui a suposicao vira conferencia.
+    """
+    abas = abrir_pasta_digital(pagina, guarda, segundos)
+    if not abas:
+        raise ConsultaESAJIndisponivel(
+            "A Pasta Digital nao abriu. Sem ela o e-SAJ nao da acesso ao "
+            "conteudo das pecas: elas nao moram na pagina do processo.")
+    if len(abas) > 1:
+        raise ConsultaESAJIndisponivel(
+            f"A Pasta Digital abriu {len(abas)} janelas, e eu nao sei qual e a "
+            "dos autos. Rode o reconhecimento antes de gastar outra tentativa.")
+    return abas[0]
+
+
+def ler_peca_na_pasta(pagina: Any, guarda: Any, *, peca: str = "",
+                      estado: Any = None, solicitante: Optional[str] = None,
+                      tribunal: str = "", sistema: str = "esaj",
+                      numero: str = "", ocr: bool = True,
+                      segundos: int = 30) -> dict:
+    """Le UMA peca na Pasta Digital, sem baixar e sem gravar arquivo.
+
+    Recebe a pagina do PROCESSO, ja autenticada e ja encontrada: nao autentica
+    e nao busca. O que ela faz e o que so o e-SAJ precisa, que e atravessar
+    para a Pasta Digital, porque e la que o conteudo mora.
+
+    Devolve, junto com o texto, o relato da pasta. Mesmo quando dah certo: e
+    esse relato que vai permitir estreitar a enumeracao generica, com tela na
+    mao, em vez de eu escrever um seletor de memoria.
+    """
+    from .captura import ler_peca_na_tela
+    from .core.guarda_navegacao import Permissao
+
+    aba = aba_da_pasta(pagina, guarda, segundos)
+    relato = relatar_a_pasta(aba)
+    itens = itens_da_pasta(aba)
+
+    try:
+        alvo = alvo_na_pasta(itens, peca)
+    except ConsultaESAJIndisponivel as exc:
+        # A RECUSA LEVA O RELATO JUNTO. A autenticacao ja foi paga; mandar o
+        # advogado adivinhar faria a pergunta seguinte custar outra.
+        return {"erro": str(exc), "pasta": relato}
+
+    endereco = getattr(aba, "url", "") or ""
+    guarda.permissoes.append(Permissao(
+        padrao_url=permissao_da_pasta(endereco),
+        descricao=f"leitura da peca {alvo['identificador'] or alvo['rotulo']} "
+                  "na Pasta Digital",
+        conferido_em="execucao atual",
+        seletores_clicaveis=(alvo["seletor"],),
+    ))
+
+    lido = ler_peca_na_tela(
+        aba, guarda, clicar=lambda: aba.click(alvo["seletor"]),
+        onde=getattr(aba, "context", None), estado=estado,
+        solicitante=solicitante, tribunal=tribunal, sistema=sistema,
+        numero=numero, peca=alvo["identificador"] or alvo["rotulo"],
+        ocr=ocr, segundos=segundos)
+
+    lido["peca"] = alvo["identificador"] or alvo["rotulo"]
+    lido["rotulo"] = alvo["rotulo"]
+    lido["pasta"] = relato
+    return lido
+
+
+def permissao_da_pasta(endereco: str) -> str:
+    """O padrao que casa SO a Pasta Digital aberta, e nao o portal inteiro.
+
+    Sem ancora, uma permissao de documento casaria qualquer endereco do e-SAJ
+    e liberaria clique que ninguem conferiu, inclusive na pagina do processo,
+    que e onde mora o botao de ciencia.
+    """
+    limpo = (endereco or "").split("?")[0].strip()
+    if not limpo:
+        raise ValueError(
+            "Sem endereco nao da para ancorar a permissao, e permissao sem "
+            "ancora vale para o portal inteiro.")
+    return f"^{re.escape(limpo)}"

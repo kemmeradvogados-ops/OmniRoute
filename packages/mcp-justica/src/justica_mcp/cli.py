@@ -293,6 +293,27 @@ def main(argv: list[str] | None = None) -> int:
                     dest="confirmado",
                     help="confirma que autoriza UMA autenticacao real")
 
+    # O QUE FALTA AO ADAPTADOR DO E-SAJ NAO E CODIGO, E TELA. Ninguem gravou
+    # a arvore de documentos da Pasta Digital: o download sempre usou "Todas"
+    # e levou tudo, entao nunca precisou saber como UM documento se chama la
+    # dentro. Escrever um seletor plausivel e descobrir em campo que ele nao
+    # existe custaria uma autenticacao da conta do escritorio para falhar na
+    # tela errada, que foi exatamente o preco que a consulta autenticada do
+    # e-SAJ se recusou a pagar.
+    #
+    # Este comando gasta a mesma tentativa, mas de proposito e com retorno:
+    # ele abre a pasta e RELATA o que ha nela, em estrutura. Com esse relato
+    # na mao, a enumeracao generica vira seletor conferido.
+    rp = sub.add_parser(
+        "reconhecer-pasta",
+        help="abre a Pasta Digital do e-SAJ e relata a estrutura dela")
+    rp.add_argument("--tribunal", required=True)
+    rp.add_argument("--processo", required=True,
+                    help="numero no padrao da numeracao unica")
+    rp.add_argument("--confirmo-tentativa-unica", action="store_true",
+                    dest="confirmado",
+                    help="confirma que autoriza UMA autenticacao real")
+
     cp = sub.add_parser("consultar", help="autentica e consulta um processo pela busca rapida")
     cp.add_argument("--url", default=None, help=portal.AJUDA_URL)
     cp.add_argument("--tribunal", required=True)
@@ -420,7 +441,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.comando not in ("reconhecer", "mapear", "reindexar", "ambiente",
                                 "leituras", "sondar", "protocolo",
                                 "repor-config", "estrutura", "telas", "tela",
-                                "pecas", "peca", "ler-peca"):
+                                "pecas", "peca", "ler-peca",
+                                "reconhecer-pasta"):
             portal._do_ambiente(args)
             portal.completar_seletores(args)
         if args.comando in ("pecas", "peca"):
@@ -512,6 +534,38 @@ def main(argv: list[str] | None = None) -> int:
         if args.comando == "sessao":
             return portal.conferir_sessao(args.url, args.tribunal, args.sistema,
                                    oculto=args.oculto, segundos=args.segundos)
+        if args.comando == "reconhecer-pasta":
+            if not args.confirmado:
+                print("Este comando AUTENTICA de verdade no portal e consome uma\n"
+                      "tentativa da conta do escritorio. Repita com:\n\n"
+                      "    --confirmo-tentativa-unica\n", file=sys.stderr)
+                return 1
+            from .core.cnj import parse_numero as _parse
+
+            numero = _parse(args.processo)
+            try:
+                relato = portal.reconhecer_pasta_digital(
+                    args.tribunal, numero.formatado)
+            except NotImplementedError as erro:
+                print(f"  {erro}", file=sys.stderr)
+                return 1
+            except RuntimeError as erro:
+                print(f"  [PAROU] {erro}", file=sys.stderr)
+                print("  NAO repita o comando antes de conferir o motivo "
+                      "acima.", file=sys.stderr)
+                return 1
+            # SO ESTRUTURA. Este relato e feito para ser colado em conversa, e
+            # por isso nao traz rotulo de documento, que e dado do processo.
+            print("Pasta Digital, estrutura:")
+            for chave in ("itens", "com_identificador", "so_com_texto",
+                          "desligados", "por_candidato", "endereco"):
+                print(f"  {chave}: {relato.get(chave)}")
+            nomes = relato.get("identificadores") or []
+            print(f"  identificadores ({len(nomes)}):")
+            for nome in nomes:
+                print(f"    {nome}")
+            return 0
+
         if args.comando == "ler-peca":
             # O TERMINAL NAO IMPRIME O TEXTO DA PECA. Ele grava num arquivo ao
             # lado das consultas e imprime o caminho, como o comando `peca` ja
