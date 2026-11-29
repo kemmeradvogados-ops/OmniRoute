@@ -339,6 +339,11 @@ dois funcionam pela linha de comando, com autenticação e download, e quem
 precisar deles pede ao responsável. O que falta é ligar esses caminhos à
 ferramenta, não escrevê-los.
 
+Desde 29 de novembro de 2026 o PJe ganhou o primeiro caminho próprio pelo
+Claude: a **leitura de uma peça na tela, sem baixar**, descrita adiante. Ela
+não é a consulta: devolve o texto de um documento, e não a lista de
+movimentos.
+
 O **download**, esse sim, funciona nos quatro portais pelo próprio Claude.
 
 ### Processo que subiu: primeiro e segundo grau
@@ -458,6 +463,34 @@ exige **uma pessoa na frente da tela** da máquina onde o conector roda. E, no
 PJe, o aviso de responsabilidade da resolução nº. 121 do Conselho Nacional de
 Justiça só é aceito se você disser ao Claude, em palavras, que aceita: o
 aceite é ato do advogado, nunca do programa.
+
+### Ler uma peça sem baixar
+
+Às vezes você não quer os autos: quer saber **o que diz uma peça**. Baixar o
+processo inteiro para isso é caro, porque o portal só entrega a cópia integral
+depois de prepará-la, e esse preparo pode levar horas.
+
+Para esse caso há um caminho curto:
+
+- "Leia a petição inicial desse processo no portal."
+- "Leia o documento 128507266 desse processo."
+
+Ele abre os autos, abre **aquele** documento na tela e devolve o texto. Nada é
+baixado e nada é gravado na pasta do escritório: o que volta é o texto, na
+conversa.
+
+Sem dizer qual peça, ele lê a **mais antiga**, que costuma ser a inicial.
+
+**Hoje funciona só no PJe.** Nos outros portais ele recusa dizendo isso, em vez
+de gastar uma autenticação para falhar.
+
+**Custa uma tentativa**, como qualquer acesso autenticado, e o aviso de
+responsabilidade do PJe continua precisando do seu sim em palavras.
+
+Peça digitalizada passa pelo reconhecimento óptico, o mesmo do Tesseract, e
+isso leva alguns segundos por folha.
+
+---
 
 ---
 

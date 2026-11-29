@@ -759,3 +759,34 @@ def test_as_duas_leituras_de_peca_se_distinguem_no_manifesto():
     do_portal = anunciada["justica_ler_peca_no_portal"].lower()
     assert "gravada" in do_disco and "de graça" in do_disco
     assert "portal" in do_portal and "autentica" in do_portal
+
+
+# --------------------------------------------------------------------------
+# O manual precisa falar da leitura de peca sem baixar.
+#
+# Quem le o manual decide por ele. Funcionalidade que existe e nao esta la e
+# funcionalidade que ninguem usa; pior, o manual diz que o PJe nao tem caminho
+# proprio pelo Claude, e isso deixou de ser verdade em 29/11/2026.
+
+def _manual() -> str:
+    from pathlib import Path
+
+    caminho = (Path(__file__).resolve().parent.parent / "docs"
+               / "MANUAL-DA-EQUIPE.md")
+    return " ".join(caminho.read_text(encoding="utf-8").split())
+
+
+def test_o_manual_ensina_a_ler_peca_sem_baixar():
+    manual = _manual()
+    assert "Ler uma peça sem baixar" in manual
+    assert "Leia a petição inicial desse processo no portal" in manual
+
+
+def test_o_manual_diz_que_a_leitura_na_tela_so_vale_no_pje_hoje():
+    """Prometer o que nao existe faz a pessoa gastar tentativa para descobrir."""
+    manual = _manual()
+    assert "Hoje funciona só no PJe" in manual
+
+
+def test_o_manual_diz_que_a_leitura_na_tela_custa_tentativa():
+    assert "Custa uma tentativa" in _manual()
