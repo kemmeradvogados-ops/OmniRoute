@@ -1238,3 +1238,82 @@ def alvo_da_peca(eventos: list, pedido: str = "") -> dict:
         "seletor": seletor_do_documento(escolhido["identificador"],
                                         escolhido.get("endereco") or ""),
     }
+
+
+def ler_peca_dos_autos(aba: Any, guarda: Any, *, peca: str = "",
+                       contexto: Any = None, estado: Any = None,
+                       solicitante: Optional[str] = None,
+                       tribunal: str = "", sistema: str = "pje",
+                       numero: str = "", ocr: bool = True,
+                       segundos: int = 20) -> dict:
+    """Le UMA peca dos autos ja abertos, sem baixar e sem gravar arquivo.
+
+    Recebe a ABA DOS AUTOS, que `abrir_processo` devolve depois do aceite
+    expresso do aviso de responsabilidade. Nao autentica, nao busca processo e
+    nao aceita termo nenhum: tudo isso aconteceu antes, por ato do advogado.
+
+    `contexto` e o contexto do navegador. No PJe a peca pode abrir em OUTRA
+    aba, e a interceptacao instalada so na aba atual nasceria sem valer onde
+    importa. Quando vier, e nele que o miolo escuta.
+
+    ROLA ANTES DE ESCOLHER. A linha do tempo carrega por rolagem, e a peticao
+    inicial costuma estar nas levas seguintes: na corrida de 23/10/2026 a
+    primeira pagina trazia de 211055786 a 301359755, e a inicial, 128507266,
+    estava depois. Escolher sem rolar pegaria "a mais antiga" de uma lista
+    incompleta, que e pior que recusar.
+    """
+    from .captura import ler_peca_na_tela
+    from .core.guarda_navegacao import Permissao
+
+    percurso = percorrer_a_linha_do_tempo(aba)
+    linha = ler_a_linha_do_tempo(aba)
+    if linha.get("aviso"):
+        return {"erro": linha["aviso"]}
+
+    alvo = alvo_da_peca(linha.get("eventos") or [], peca)
+
+    # A TRAVA PRECISA NOMEAR O ALVO. Sem esta permissao o clique e recusado, e
+    # com razao: o padrao e negar, e so passa o seletor que uma tela conferida
+    # nomeou. Ela e estreita de proposito, valendo para esta tela e para este
+    # documento, e nao para a lista inteira.
+    endereco_da_aba = getattr(aba, "url", "") or ""
+    guarda.permissoes.append(Permissao(
+        padrao_url=permissao_do_endereco(endereco_da_aba),
+        descricao=f"leitura da peca {alvo['identificador']} na tela",
+        conferido_em="execucao atual",
+        seletores_clicaveis=(alvo["seletor"],),
+    ))
+
+    lido = ler_peca_na_tela(
+        aba, guarda, clicar=lambda: aba.click(alvo["seletor"]),
+        onde=contexto, estado=estado, solicitante=solicitante,
+        tribunal=tribunal, sistema=sistema, numero=numero,
+        peca=alvo["identificador"], ocr=ocr, segundos=segundos)
+
+    lido["peca"] = alvo["identificador"]
+    lido["rotulo"] = alvo["rotulo"]
+    lido["data"] = alvo.get("data")
+    lido["linha_do_tempo_completa"] = bool(percurso.get("completa"))
+    if not percurso.get("completa"):
+        # DITO EM VOZ ALTA. Lista incompleta muda o significado de "a mais
+        # antiga", e quem le precisa saber que a escolha saiu de uma parte.
+        lido["aviso_do_percurso"] = (
+            "A linha do tempo nao foi percorrida ate o fim: "
+            f"{percurso.get('aviso') or 'o portal parou de trazer levas novas'}.")
+    return lido
+
+
+def permissao_do_endereco(endereco: str) -> str:
+    """O padrao que casa SO esta tela, e nao o portal inteiro.
+
+    Sem ancora, uma permissao de documento casaria qualquer endereco do portal
+    e liberaria clique que ninguem conferiu.
+    """
+    if not endereco:
+        # Sem endereco nao da para ancorar, e um padrao que casa tudo seria o
+        # oposto do que esta funcao existe para fazer.
+        raise ConsultaPJeIndisponivel(
+            "A aba dos autos nao informou endereco, entao nao da para "
+            "autorizar o clique so nela.")
+    base = endereco.split("?")[0]
+    return f"^{re.escape(base)}"

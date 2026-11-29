@@ -2294,3 +2294,142 @@ def test_o_seletor_acha_o_link_na_tela_e_a_peca_e_capturada(tmp_path):
     assert lido["gravado"] is False
     assert lido["endereco"].endswith("/1g/doc/128507266"), (
         "clicou no documento errado: o seletor pegou outra linha")
+
+
+# -------------------- a costura: dos autos abertos ate o texto --------------------
+
+class _AbaDosAutos:
+    """A aba que `abrir_processo` devolve, com a linha do tempo dentro."""
+
+    def __init__(self, eventos, url="https://tjrj.pje.jus.br/1g/Processo/Detalhe/x.seam?id=9",
+                 completa=True):
+        self.url = url
+        self._eventos = eventos
+        self._completa = completa
+        self.clicados = []
+        self.rotas = []
+
+    def route(self, padrao, funcao):
+        self.rotas.append((padrao, funcao))
+
+    def unroute(self, padrao, funcao):
+        self.rotas.remove((padrao, funcao))
+
+    def click(self, seletor):
+        self.clicados.append(seletor)
+
+    def wait_for_timeout(self, _ms):
+        pass
+
+
+def _costura(monkeypatch, aba, **extras):
+    """Neutraliza a rolagem e a leitura, que tem testes proprios acima."""
+    from justica_mcp import pje
+
+    monkeypatch.setattr(pje, "percorrer_a_linha_do_tempo",
+                        lambda p, **k: {"completa": aba._completa, "aviso": ""})
+    monkeypatch.setattr(pje, "ler_a_linha_do_tempo",
+                        lambda p: {"eventos": aba._eventos, "aviso": ""})
+    guarda = GuardaNavegacao(modo=Modo.LEITURA, permissoes=[],
+                             permitir_download=True)
+    return pje.ler_peca_dos_autos(aba, guarda, ocr=False, segundos=0, **extras), guarda
+
+
+def test_a_costura_autoriza_o_seletor_na_trava_antes_de_clicar(monkeypatch):
+    """Sem a permissao o clique e recusado, e com razao: o padrao e negar."""
+    aba = _AbaDosAutos(EVENTOS)
+    _, guarda = _costura(monkeypatch, aba, peca="312678280")
+
+    assert len(guarda.permissoes) == 1
+    permissao = guarda.permissoes[0]
+    assert "312678280" in permissao.descricao
+    assert permissao.seletores_clicaveis == (
+        'div[id="divTimeLine:divEventosTimeLine"] a[href*="312678280"]',)
+    assert aba.clicados == list(permissao.seletores_clicaveis), (
+        "clicou em algo que a permissao nao nomeou")
+
+
+def test_a_permissao_fica_presa_a_tela_dos_autos_e_nao_ao_portal(monkeypatch):
+    aba = _AbaDosAutos(EVENTOS)
+    _, guarda = _costura(monkeypatch, aba, peca="312678280")
+
+    padrao = guarda.permissoes[0].padrao_url
+    assert padrao.startswith("^https://tjrj\\.pje\\.jus\\.br/1g/Processo/Detalhe")
+    assert "?" not in padrao, "a permissao nao pode depender do parametro da sessao"
+
+
+def test_a_costura_devolve_a_peca_escolhida_e_o_rotulo(monkeypatch):
+    aba = _AbaDosAutos(EVENTOS)
+    lido, _ = _costura(monkeypatch, aba)
+
+    # Sem pedido: a mais antiga, que e a inicial.
+    assert lido["peca"] == "128507266"
+    assert lido["rotulo"] == "Petição Inicial"
+    assert lido["linha_do_tempo_completa"] is True
+
+
+def test_linha_do_tempo_incompleta_e_dita_em_voz_alta(monkeypatch):
+    """Lista incompleta muda o significado de "a mais antiga"."""
+    aba = _AbaDosAutos(EVENTOS, completa=False)
+    lido, _ = _costura(monkeypatch, aba)
+
+    assert lido["linha_do_tempo_completa"] is False
+    assert "nao foi percorrida ate o fim" in lido["aviso_do_percurso"]
+
+
+def test_a_costura_rola_antes_de_escolher(monkeypatch):
+    """A inicial costuma estar nas levas seguintes: escolher sem rolar pegaria
+    "a mais antiga" de uma lista incompleta."""
+    from justica_mcp import pje
+
+    ordem = []
+    aba = _AbaDosAutos(EVENTOS)
+    monkeypatch.setattr(pje, "percorrer_a_linha_do_tempo",
+                        lambda p, **k: (ordem.append("rolou"),
+                                        {"completa": True, "aviso": ""})[1])
+    monkeypatch.setattr(pje, "ler_a_linha_do_tempo",
+                        lambda p: (ordem.append("leu"),
+                                   {"eventos": EVENTOS, "aviso": ""})[1])
+    guarda = GuardaNavegacao(modo=Modo.LEITURA, permissoes=[],
+                             permitir_download=True)
+    pje.ler_peca_dos_autos(aba, guarda, ocr=False, segundos=0)
+    assert ordem == ["rolou", "leu"]
+
+
+def test_sem_endereco_na_aba_a_costura_recusa_em_vez_de_liberar_tudo(monkeypatch):
+    """Padrao que casa qualquer endereco seria o oposto da trava."""
+    import pytest as _p
+
+    from justica_mcp.pje import ConsultaPJeIndisponivel
+
+    aba = _AbaDosAutos(EVENTOS, url="")
+    with _p.raises(ConsultaPJeIndisponivel):
+        _costura(monkeypatch, aba)
+
+
+def test_a_interceptacao_vai_para_o_contexto_quando_ele_vem(monkeypatch):
+    """No PJe a peca pode abrir em OUTRA aba."""
+    from justica_mcp import pje
+
+    class _Contexto:
+        def __init__(self):
+            self.rotas = []
+
+        def route(self, padrao, funcao):
+            self.rotas.append((padrao, funcao))
+            self.instalou = True
+
+        def unroute(self, padrao, funcao):
+            self.rotas.remove((padrao, funcao))
+
+    aba, contexto = _AbaDosAutos(EVENTOS), _Contexto()
+    monkeypatch.setattr(pje, "percorrer_a_linha_do_tempo",
+                        lambda p, **k: {"completa": True, "aviso": ""})
+    monkeypatch.setattr(pje, "ler_a_linha_do_tempo",
+                        lambda p: {"eventos": EVENTOS, "aviso": ""})
+    guarda = GuardaNavegacao(modo=Modo.LEITURA, permissoes=[],
+                             permitir_download=True)
+    pje.ler_peca_dos_autos(aba, guarda, contexto=contexto, ocr=False, segundos=0)
+
+    assert getattr(contexto, "instalou", False) is True
+    assert aba.rotas == [], "a interceptacao foi parar na aba, e nao no contexto"
