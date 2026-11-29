@@ -271,6 +271,28 @@ def main(argv: list[str] | None = None) -> int:
     sd.add_argument("--oculto", action="store_true")
     sd.add_argument("--segundos", type=int, default=45)
 
+    lp = sub.add_parser(
+        "ler-peca",
+        help="le o TEXTO de uma peca na tela do portal, sem baixar")
+    lp.add_argument("--tribunal", required=True)
+    lp.add_argument("--sistema", required=True)
+    lp.add_argument("--processo", required=True,
+                    help="numero no padrao da numeracao unica")
+    lp.add_argument("--peca", default="",
+                    help="identificador do documento na linha do tempo. Em "
+                         "branco le a MAIS ANTIGA, que e a inicial na ordem em "
+                         "que o portal emite os identificadores")
+    lp.add_argument("--aceito-o-termo", action="store_true", dest="aceito_o_termo",
+                    help="aceita o aviso de responsabilidade da resolucao "
+                         "nº. 121 do Conselho Nacional de Justica. O aceite e "
+                         "ato do advogado: so marque com o sim dele")
+    lp.add_argument("--sem-ocr", action="store_true", dest="sem_ocr",
+                    help="pula o reconhecimento optico. Peca digitalizada "
+                         "volta vazia")
+    lp.add_argument("--confirmo-tentativa-unica", action="store_true",
+                    dest="confirmado",
+                    help="confirma que autoriza UMA autenticacao real")
+
     cp = sub.add_parser("consultar", help="autentica e consulta um processo pela busca rapida")
     cp.add_argument("--url", default=None, help=portal.AJUDA_URL)
     cp.add_argument("--tribunal", required=True)
@@ -388,10 +410,17 @@ def main(argv: list[str] | None = None) -> int:
     try:
         # `estrutura` le um arquivo ja gravado: nao tem tribunal, nao tem
         # sistema e nao abre navegador nenhum.
+        #
+        # `ler-peca` esta nesta lista por outro motivo, e vale dize-lo: ele ABRE
+        # navegador e autentica. O que ele nao faz e usar `args.url`, porque
+        # resolve o endereco sozinho, PELO GRAU do numero. Deixar
+        # `_do_ambiente` rodar aqui preencheria `args.url` com o endereco de
+        # primeiro grau e criaria uma segunda fonte para a mesma decisao, que e
+        # como nascem as divergencias.
         if args.comando not in ("reconhecer", "mapear", "reindexar", "ambiente",
                                 "leituras", "sondar", "protocolo",
                                 "repor-config", "estrutura", "telas", "tela",
-                                "pecas", "peca"):
+                                "pecas", "peca", "ler-peca"):
             portal._do_ambiente(args)
             portal.completar_seletores(args)
         if args.comando in ("pecas", "peca"):
@@ -483,6 +512,54 @@ def main(argv: list[str] | None = None) -> int:
         if args.comando == "sessao":
             return portal.conferir_sessao(args.url, args.tribunal, args.sistema,
                                    oculto=args.oculto, segundos=args.segundos)
+        if args.comando == "ler-peca":
+            # O TERMINAL NAO IMPRIME O TEXTO DA PECA. Ele grava num arquivo ao
+            # lado das consultas e imprime o caminho, como o comando `peca` ja
+            # faz desde 06/10/2026: saida de terminal e colada em conversa, e
+            # o texto dos autos e dado do cliente.
+            #
+            # O DOCUMENTO continua sem tocar o disco. O que se grava aqui e o
+            # TEXTO extraido, no mesmo lugar e com a mesma disciplina da
+            # leitura de peca ja gravada.
+            if not args.confirmado:
+                print("Este comando AUTENTICA de verdade no portal e consome uma\n"
+                      "tentativa da conta do escritorio. Repita com:\n\n"
+                      "    --confirmo-tentativa-unica\n", file=sys.stderr)
+                return 1
+            from .core.cnj import parse_numero as _parse
+            from .pecas import gravar_o_texto, relatar_a_leitura
+
+            numero = _parse(args.processo)
+            try:
+                lido = portal.ler_peca_estruturada(
+                    args.tribunal, args.sistema, numero.formatado,
+                    peca=args.peca, aceitar_termo=args.aceito_o_termo,
+                    ocr=not args.sem_ocr)
+            except NotImplementedError as erro:
+                print(f"  {erro}", file=sys.stderr)
+                return 1
+            except RuntimeError as erro:
+                print(f"  [PAROU] {erro}", file=sys.stderr)
+                print("  NAO repita o comando antes de conferir o motivo "
+                      "acima.", file=sys.stderr)
+                return 1
+
+            caminho = gravar_o_texto(numero.apenas_digitos,
+                                     numero.apenas_digitos,
+                                     lido["peca"], lido["texto"])
+            cabecalho = [
+                f"Peca {lido['peca']} ({lido.get('rotulo') or 'sem rotulo'}), "
+                f"lida na tela do portal.",
+                f"Endereco do documento: {lido.get('endereco') or '(nao informado)'}",
+                f"{lido.get('bytes', 0)} byte(s) recebidos. "
+                "O documento NAO foi gravado em disco.",
+            ]
+            if lido.get("aviso_do_percurso"):
+                cabecalho.append(lido["aviso_do_percurso"])
+            for linha in relatar_a_leitura(lido, caminho, cabecalho=cabecalho):
+                print(f"  {linha}")
+            return 0
+
         if args.comando == "consultar":
             # A gravacao e ligada por variavel de ambiente, e nao passada de mao
             # em mao: ela e lida nas pontas, dentro de `dcp.py`, a sete camadas

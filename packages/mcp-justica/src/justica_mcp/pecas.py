@@ -377,10 +377,19 @@ def relatar_as_pecas(dados: dict, teto: int = 40) -> list:
     return linhas
 
 
-def relatar_a_leitura(dados: dict, caminho: Any) -> list:
-    """O resultado da leitura em linhas, SEM o texto."""
-    linhas = [
+def relatar_a_leitura(dados: dict, caminho: Any,
+                      cabecalho: Optional[list] = None) -> list:
+    """O resultado da leitura em linhas, SEM o texto.
+
+    `cabecalho` troca apenas a PRIMEIRA linha. A leitura na tela do portal nao
+    tem arquivo de origem, e dizer "arquivo" ali seria rotulo falso; o resto
+    do relato, que e folhas, caracteres, reconhecimento optico e avisos, e o
+    mesmo nos dois casos e nao se duplica.
+    """
+    linhas = list(cabecalho) if cabecalho else [
         f"Peca {dados['peca']}, arquivo {dados['arquivo']}.",
+    ]
+    linhas += [
         f"A peca tem {dados['folhas_na_peca']} folha(s). Foram lidas da "
         f"{dados['de']} a {dados['ate']}.",
         f"{dados['folhas_com_texto']} folha(s) com texto, "

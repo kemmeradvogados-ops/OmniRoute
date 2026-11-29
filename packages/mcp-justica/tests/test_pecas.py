@@ -308,3 +308,79 @@ def test_a_ferramenta_da_lista_avisa_que_a_pasta_pode_estar_incompleta():
     assert "nao prova ausencia" in trecho
     assert "reindexar" in trecho
     assert "35 de 340" not in trecho
+
+
+# --------------------------------------------------------------------------
+# O comando de linha que le peca NA TELA do portal.
+#
+# Mesma disciplina do `peca`: o terminal NAO imprime o texto, grava num
+# arquivo e imprime o caminho. Saida de terminal e colada em conversa, e o
+# texto dos autos e dado do cliente (06/10/2026).
+
+def _fonte_do_comando_ler_peca() -> str:
+    import inspect
+
+    from justica_mcp import cli
+
+    fonte = inspect.getsource(cli.main)
+    return fonte.split('if args.comando == "ler-peca":')[1].split(
+        'if args.comando == "consultar":')[0]
+
+
+def test_o_comando_de_tela_nao_imprime_o_texto_da_peca():
+    trecho = _fonte_do_comando_ler_peca()
+    assert "gravar_o_texto(" in trecho
+    assert "relatar_a_leitura(" in trecho
+    assert 'print(lido["texto"]' not in trecho
+    assert 'print(f"{lido' not in trecho
+
+
+def test_o_comando_de_tela_exige_confirmacao_antes_de_autenticar():
+    trecho = _fonte_do_comando_ler_peca()
+    assert "if not args.confirmado:" in trecho
+    assert trecho.index("if not args.confirmado:") < trecho.index(
+        "ler_peca_estruturada("), "confirmou depois de autenticar"
+
+
+def test_o_comando_de_tela_nao_aceita_o_termo_sozinho():
+    import inspect
+
+    from justica_mcp import cli
+
+    fonte = inspect.getsource(cli.construir_analisador) if hasattr(
+        cli, "construir_analisador") else inspect.getsource(cli.main)
+    trecho = _fonte_do_comando_ler_peca()
+    assert "aceitar_termo=args.aceito_o_termo" in trecho, (
+        "o aceite precisa vir da linha de comando, e nao ser decidido aqui")
+
+
+def test_a_recusa_por_falta_de_confirmacao_vem_antes_de_tudo(monkeypatch, capsys):
+    """Sem confirmacao, nada e aberto e nenhuma tentativa e gasta."""
+    from justica_mcp import cli
+
+    monkeypatch.setenv("JUSTICA_PORTAL_TJRJ_PJE_URL", "https://pje.exemplo/")
+    monkeypatch.setenv("JUSTICA_ACESSO_AUTENTICADO", "1")
+
+    def explode(*_a, **_k):
+        raise AssertionError("autenticou sem confirmacao")
+
+    monkeypatch.setattr("justica_mcp.portal.ler_peca_estruturada", explode)
+    codigo = cli.main(["ler-peca", "--tribunal", "TJRJ", "--sistema", "pje",
+                       "--processo", "0000001-69.2026.8.19.0001"])
+    assert codigo == 1
+    assert "confirmo-tentativa-unica" in capsys.readouterr().err
+
+
+def test_o_comando_de_tela_nao_passa_pela_resolucao_de_endereco_do_ambiente():
+    """Ele resolve o endereco PELO GRAU, dentro de `ler_peca_estruturada`.
+
+    Deixar `_do_ambiente` rodar preencheria `args.url` com o endereco de
+    primeiro grau e criaria uma segunda fonte para a mesma decisao.
+    """
+    import inspect
+
+    from justica_mcp import cli
+
+    fonte = inspect.getsource(cli.main)
+    lista = fonte.split("if args.comando not in (")[1].split("):")[0]
+    assert '"ler-peca"' in lista
