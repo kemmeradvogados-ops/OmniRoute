@@ -269,15 +269,24 @@ def test_o_comando_de_terminal_grava_o_texto_em_arquivo():
 
 
 def test_a_ferramenta_de_leitura_avisa_que_devolve_dado_do_cliente():
-    """Quem chama precisa saber o que esta recebendo."""
+    """Quem chama precisa saber o que esta recebendo.
+
+    O RECORTE E EXATO de proposito. Ate 29/11/2026 ele cortava por
+    "async def justica_ler_peca", e quando nasceu `justica_ler_peca_no_portal`
+    o corte passou a pegar a ferramenta ERRADA, pelo prefixo do nome. O teste
+    continuava verde ou vermelho por motivo que nao era o dele.
+    """
     import inspect
 
     from justica_mcp import tools
 
     fonte = inspect.getsource(tools.registrar)
-    trecho = fonte.split("async def justica_ler_peca")[1][:2000]
-    assert "dado do cliente" in trecho
-    assert "reconhecimento optico" in trecho or "optico" in trecho
+    for assinatura in ("async def justica_ler_peca(params",
+                       "async def justica_ler_peca_no_portal(params"):
+        assert fonte.count(assinatura) == 1, assinatura
+        trecho = fonte.split(assinatura)[1][:2500]
+        assert "dado do cliente" in trecho, assinatura
+        assert "optico" in trecho, assinatura
 
 
 def test_a_ferramenta_da_lista_avisa_que_a_pasta_pode_estar_incompleta():

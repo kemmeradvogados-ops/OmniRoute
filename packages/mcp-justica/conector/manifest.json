@@ -95,7 +95,11 @@
     },
     {
       "name": "justica_ler_peca",
-      "description": "O texto de uma peça, no acervo ou nas leituras, com reconhecimento óptico em português das folhas digitalizadas. É a única ferramenta que devolve conteúdo dos autos."
+      "description": "O texto de uma peça JÁ GRAVADA, no acervo ou nas leituras, com reconhecimento óptico em português das folhas digitalizadas. De graça e sem abrir o portal."
+    },
+    {
+      "name": "justica_ler_peca_no_portal",
+      "description": "O texto de uma peça lida NA TELA do portal, sem baixar e sem gravar arquivo. Autentica e consome uma tentativa. Hoje só no PJe."
     },
     {
       "name": "justica_consultar_processo_autenticado",

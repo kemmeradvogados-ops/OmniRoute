@@ -257,6 +257,27 @@ class SondarSistemasInput(BaseModel):
         default=None, description="Quem pediu, para a auditoria.")
 
 
+class PecaNoPortalInput(NumeroInput):
+    """Ler a peca NA TELA do portal, sem baixar. Nao confundir com
+    `LerPecaInput`, que le peca ja GRAVADA na pasta."""
+
+    sistema: Optional[str] = CAMPO_SISTEMA
+    peca: str = Field(default="", description=(
+        "Identificador do documento na linha do tempo do portal, como "
+        "'128507266'. Em branco le a peca MAIS ANTIGA, que e a inicial na "
+        "ordem em que o portal emite os identificadores. Nao aceita posicao "
+        "na lista: a lista muda a cada movimento novo."))
+    aceito_o_termo: bool = Field(default=False, description=(
+        "O PJe exibe o aviso de responsabilidade da resolucao nº. 121 do "
+        "Conselho Nacional de Justica antes de abrir os autos. Aceita-lo e "
+        "ato do ADVOGADO: peca a ele em palavras e so marque verdadeiro "
+        "depois do sim dele. Falso devolve o texto do aviso sem abrir nada."))
+    ocr: bool = Field(default=True, description=(
+        "Falso pula o reconhecimento optico. Peca digitalizada sem camada de "
+        "texto volta vazia nesse caso, e o reconhecimento leva segundos por "
+        "folha."))
+
+
 class BaixarAutosInput(NumeroInput):
     guardar: bool = Field(
         default=True,
@@ -899,6 +920,113 @@ def registrar(mcp: Any) -> None:
                 acao="consulta_processo_autenticada", solicitante=params.solicitante,
                 numero=params.numero,
                 tribunal=identificado["tribunal"], sistema=identificado["sistema"],
+                resultado="erro", detalhe=detalhe_do_erro(exc))
+            return _tratar(exc)
+
+    @mcp.tool(
+        name="justica_ler_peca_no_portal",
+        annotations=ToolAnnotations(
+            title="Ler peca na tela do portal, sem baixar",
+            read_only_hint=True,
+            destructive_hint=False,
+            # Nao idempotente: cada chamada autentica e consome uma tentativa.
+            idempotent_hint=False,
+            open_world_hint=True,
+        ),
+    )
+    async def justica_ler_peca_no_portal(params: PecaNoPortalInput) -> str:
+        """Le o TEXTO de uma peca direto da tela do portal, SEM baixar.
+
+        Nada e gravado: nem na pasta do escritorio, nem em arquivo temporario.
+        O que volta e o texto, e nao caminho de arquivo. Para ler peca que JA
+        esta gravada na pasta, use `justica_ler_peca`, que e de graca.
+
+        O que volta e dado do cliente: e o conteudo dos autos, com
+        reconhecimento optico em portugues quando a folha for digitalizada.
+        Trate como tal, e nao o repita em lugar que nao seja a conversa com o
+        advogado que pediu.
+
+        POR QUE ISTO EXISTE: a copia integral do processo so fica pronta
+        DEPOIS do preparo da copia, que e assincrono e pode levar horas, mas
+        cada documento pode ser selecionado nos andamentos (informado pelo
+        advogado em 29/11/2026). Para responder "o que diz a inicial", isto
+        responde em minutos onde o download levaria horas.
+
+        CUSTO REAL: autentica de verdade no tribunal e consome uma tentativa,
+        no teto que e da conta do escritorio inteiro. **Diante de erro, nao
+        repita a chamada**: relate ao advogado e espere instrucao.
+
+        O AVISO DE RESPONSABILIDADE do PJe (resolucao nº. 121 do Conselho
+        Nacional de Justica) so e aceito com `aceito_o_termo` verdadeiro, e
+        esse aceite e ato do advogado: peca a ele em palavras antes de marcar,
+        nunca decida sozinho.
+
+        HOJE SO HA ADAPTADOR PARA O PJe. Os demais portais entram pela mesma
+        porta conforme os adaptadores forem escritos; pedir outro sistema
+        recusa dizendo isso.
+        """
+        import asyncio
+        from functools import partial
+
+        from .portal import ler_peca_estruturada
+
+        if not autenticado_habilitado():
+            return _erro(
+                "Acesso autenticado desligado neste servidor.", "acesso_desligado",
+                "Ligar permite disparar autenticacao real no tribunal com a "
+                "credencial do advogado, e e decisao do operador.",
+            )
+        identificado: dict = {"tribunal": None, "sistema": None}
+        try:
+            numero = parse_numero(params.numero)
+            tribunal = identificar_tribunal(numero.chave_segmento_tribunal)
+            identificado["tribunal"] = tribunal.codigo
+            LimiteTentativas.do_ambiente(_estado).exigir_folga()
+
+            sistema, duvida = _sistema_pedido_ou_resolvido(
+                numero, getattr(params, "sistema", None),
+                await resolver_sistema(numero, _estado))
+            if sistema is None:
+                return _erro(
+                    f"Nao da para saber em qual sistema do {tribunal.codigo} "
+                    f"o processo {numero.formatado} corre.",
+                    "sistema_indeterminado",
+                    f"Pergunte ao advogado e repita com `sistema`. {duvida}".strip(),
+                )
+            identificado["sistema"] = sistema
+
+            dados = await asyncio.to_thread(
+                partial(ler_peca_estruturada, tribunal.codigo, sistema,
+                        numero.formatado, peca=params.peca,
+                        aceitar_termo=params.aceito_o_termo,
+                        solicitante=params.solicitante, ocr=params.ocr))
+            dados["proveniencia"] = {
+                "fonte": f"{tribunal.codigo}/{sistema}",
+                "metodo": "tela do portal, sem download",
+                "confianca": "alta",
+                "coletado_em": agora_iso(),
+                "observacao": ("Texto lido da propria peca na tela. Nenhum "
+                               "arquivo foi gravado e nenhum download foi "
+                               "acionado no portal."),
+            }
+            return _json(dados)
+        except NotImplementedError as exc:
+            return _erro(str(exc), "sistema_sem_adaptador",
+                         "Informe o advogado: este portal ainda nao tem "
+                         "adaptador para leitura na tela.")
+        except TetoDeTentativasAtingido as exc:
+            return _erro(str(exc), "teto_de_tentativas",
+                         "NAO repita a chamada. Relate ao advogado e aguarde.")
+        except PortalNaoConfigurado as exc:
+            return _erro(str(exc), "portal_nao_configurado",
+                         "O operador precisa configurar o endereco do portal.")
+        except PermissionError as exc:
+            return _erro(str(exc), "acesso_desligado", None)
+        except Exception as exc:
+            _estado.registrar(
+                acao="leitura_de_peca_no_portal", solicitante=params.solicitante,
+                numero=params.numero, tribunal=identificado["tribunal"],
+                sistema=identificado["sistema"],
                 resultado="erro", detalhe=detalhe_do_erro(exc))
             return _tratar(exc)
 

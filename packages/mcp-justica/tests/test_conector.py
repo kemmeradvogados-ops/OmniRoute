@@ -729,3 +729,33 @@ def test_pular_o_historico_nao_estraga_a_base_de_comparacao():
     assert soltas >= 1, "a leitura precisa continuar alimentando a comparacao"
     assert protegidas >= 1, (
         "gravar_snapshot precisa estar dentro de `if com_movimentacoes`")
+
+
+# --------------------------------------------------------------------------
+# A ferramenta que le peca na tela, e a que ficou mentirosa por causa dela.
+#
+# O manifesto dizia que `justica_ler_peca` era "a unica ferramenta que devolve
+# conteudo dos autos". Com a leitura na tela isso deixou de ser verdade, e
+# manifesto que mente e pior que manifesto incompleto: o modelo acredita.
+
+def test_o_manifesto_nao_diz_mais_que_so_uma_ferramenta_devolve_conteudo():
+    descricoes = " ".join(f["description"] for f in _manifesto()["tools"])
+    assert "única ferramenta que devolve conteúdo" not in descricoes
+
+
+def test_a_leitura_na_tela_avisa_que_nao_grava_e_que_custa_tentativa():
+    """As duas coisas que mudam a decisao de quem vai chamar."""
+    anunciada = {f["name"]: f["description"] for f in _manifesto()["tools"]}
+    texto = anunciada["justica_ler_peca_no_portal"].lower()
+    assert "sem baixar" in texto and "sem gravar" in texto
+    assert "tentativa" in texto
+
+
+def test_as_duas_leituras_de_peca_se_distinguem_no_manifesto():
+    """Uma e de graca e le do disco; a outra autentica. Confundi-las gasta
+    tentativa a toa."""
+    anunciada = {f["name"]: f["description"] for f in _manifesto()["tools"]}
+    do_disco = anunciada["justica_ler_peca"].lower()
+    do_portal = anunciada["justica_ler_peca_no_portal"].lower()
+    assert "gravada" in do_disco and "de graça" in do_disco
+    assert "portal" in do_portal and "autentica" in do_portal
