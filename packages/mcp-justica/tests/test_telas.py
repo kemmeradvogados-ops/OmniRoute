@@ -17,13 +17,12 @@ import pytest
 
 
 def _navegador_de_teste():
-    for caminho in (
-        "/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell",
-        "/opt/pw-browsers/chromium-1194/chrome-linux/chrome",
-    ):
-        if os.path.exists(caminho):
-            return caminho
-    return None
+    """Delegado ao `conftest`. Ate 29/11/2026 esta lista vivia aqui e em
+    `test_dcp.py`, as duas presas a versao 1194 do navegador. O ambiente
+    passou para a 1243 e os dois arquivos ficaram pulando em silencio."""
+    from conftest import navegador_de_teste
+
+    return navegador_de_teste()
 
 
 semNavegador = pytest.mark.skipif(

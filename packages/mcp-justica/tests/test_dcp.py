@@ -4567,16 +4567,14 @@ def test_a_espera_conta_o_que_apareceu_na_tela(capsys, monkeypatch):
 
 
 def _navegador_de_teste():
-    """O executavel do Chromium instalado, ou None quando nao ha nenhum."""
-    import os
+    """O executavel do Chromium instalado, ou None quando nao ha nenhum.
 
-    for caminho in (
-        "/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell",
-        "/opt/pw-browsers/chromium-1194/chrome-linux/chrome",
-    ):
-        if os.path.exists(caminho):
-            return caminho
-    return None
+    Delegado ao `conftest`. Ate 29/11/2026 esta lista vivia aqui e em
+    `test_telas.py`, as duas presas a versao 1194 do navegador. O ambiente
+    passou para a 1243 e os dois arquivos ficaram pulando em silencio."""
+    from conftest import navegador_de_teste
+
+    return navegador_de_teste()
 
 
 TELA_DE_EXEMPLO = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">

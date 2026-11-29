@@ -84,3 +84,42 @@ def _reconhecimento_desligado(monkeypatch):
     from justica_mcp import ocr
 
     monkeypatch.setattr(ocr, "_cache_disponibilidade", None)
+
+
+def navegador_de_teste():
+    """O Chromium utilizavel nesta maquina, ou None.
+
+    Escrito em 29/11/2026, depois de descobrir que `test_telas.py` e
+    `test_dcp.py` traziam a MESMA lista de caminhos, os dois presos a versao
+    1194 do navegador. O ambiente passou para a 1243 e os dois ficaram
+    pulando em silencio: teste de navegador que nao roda nao avisa que nao
+    rodou, so some da contagem como "pulado".
+
+    A ordem resolve isso sem fixar versao nenhuma:
+
+      1. `JUSTICA_CHROMIUM`, que e a valvula de escape ja usada pelo programa
+         e o unico jeito de apontar um navegador em maquina de operador;
+      2. o atalho estavel `/opt/pw-browsers/chromium`, que o ambiente mantem
+         apontando para a versao atual;
+      3. a varredura por versao, que cobre instalacao sem o atalho.
+    """
+    import glob
+    import os
+
+    escolhido = os.environ.get("JUSTICA_CHROMIUM") or ""
+    if escolhido and os.path.exists(escolhido):
+        return escolhido
+
+    atalho = "/opt/pw-browsers/chromium"
+    if os.path.exists(atalho):
+        return atalho
+
+    padroes = (
+        "/opt/pw-browsers/chromium_headless_shell-*/chrome-linux*/headless_shell",
+        "/opt/pw-browsers/chromium-*/chrome-linux*/chrome",
+    )
+    for padrao in padroes:
+        achados = sorted(glob.glob(padrao))
+        if achados:
+            return achados[-1]
+    return None
