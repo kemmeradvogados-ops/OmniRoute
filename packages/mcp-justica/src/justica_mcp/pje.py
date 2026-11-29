@@ -1150,3 +1150,91 @@ def percorrer_a_linha_do_tempo(pagina: Any, *, teto: int = TETO_DE_ROLAGENS,
                  "faixa de identificadores NAO cobre o processo inteiro.")
     return {"paginas": paginas, "pagina": atual, "rolagens": rolagens,
             "itens": lido.get("itens"), "completa": completa, "aviso": aviso}
+
+
+# ==========================================================================
+# A LEITURA DE UMA PECA NA TELA, SEM BAIXAR
+#
+# O adaptador do PJe para o miolo de `captura.py`. Ele responde quatro
+# perguntas, e so elas: como chegar a lista de documentos, como achar a peca
+# pedida, qual elemento clicar e como saber que abriu. O que vem depois do
+# clique e igual em todos os portais e nao mora aqui.
+#
+# O SELETOR NAO PODE SAIR DO IDENTIFICADOR DO ELEMENTO. A tela traz os itens
+# como `divTimeLine:j_id410:0:j_id412:1:j_id423`, e `j_id` e gerado pelo
+# JavaServer Faces: muda a cada versao do portal. Clicar por ele funcionaria
+# hoje e falharia na proxima atualizacao. O que e estavel e o IDENTIFICADOR DO
+# DOCUMENTO, que o portal emite e que aparece tanto no rotulo quanto no
+# endereco do link.
+# ==========================================================================
+
+
+def seletor_do_documento(identificador: str, endereco: str = "") -> str:
+    """O seletor do link daquele documento, ancorado na linha do tempo.
+
+    Pelo ENDERECO quando ele traz o identificador, que e o caso observado na
+    tela de 23/10/2026 (`/1g/doc/312678280`): casar por endereco e mais
+    estreito que casar por texto, porque texto de rotulo pode repetir entre
+    documentos de mesmo tipo.
+
+    Pelo TEXTO quando nao ha endereco. O rotulo comeca pelo identificador, e
+    ele e unico dentro do processo.
+    """
+    alvo = str(identificador or "").strip()
+    if not alvo:
+        raise ValueError("Documento sem identificador nao tem seletor.")
+    if alvo in (endereco or ""):
+        return f'{CONTEINER_DA_LINHA_DO_TEMPO} a[href*="{alvo}"]'
+    return f'{CONTEINER_DA_LINHA_DO_TEMPO} a:has-text("{alvo}")'
+
+
+def escolher_documento(eventos: list, pedido: str = "") -> Optional[dict]:
+    """Qual evento da linha do tempo e a peca pedida.
+
+    `pedido` vazio quer dizer o documento MAIS ANTIGO, que e a peticao
+    inicial na ordem em que o portal emite os identificadores. Vazio NAO
+    significa "qualquer um": significa o primeiro dos autos, que e o que o
+    advogado pede quando nao diz qual.
+
+    Tambem aceita o identificador exato. Nao aceita posicao na lista de
+    proposito: a lista muda a cada movimento novo, e "o terceiro" de ontem
+    nao e o "terceiro" de hoje.
+    """
+    documentos = [e for e in eventos or [] if e.get("e_documento")
+                  and str(e.get("identificador") or "").isdigit()]
+    if not documentos:
+        return None
+
+    alvo = str(pedido or "").strip()
+    if not alvo:
+        return min(documentos, key=lambda e: int(e["identificador"]))
+    for evento in documentos:
+        if str(evento["identificador"]) == alvo:
+            return evento
+    return None
+
+
+def alvo_da_peca(eventos: list, pedido: str = "") -> dict:
+    """O que o miolo precisa para clicar: seletor, rotulo e identificador.
+
+    Levanta `ConsultaPJeIndisponivel` com o que HA na tela quando o pedido nao
+    casa. Recusa muda sem a lista do que existe manda o advogado adivinhar, e
+    adivinhar aqui custa outra autenticacao.
+    """
+    escolhido = escolher_documento(eventos, pedido)
+    if escolhido is None:
+        havia = [str(e.get("identificador")) for e in eventos or []
+                 if e.get("e_documento")][:12]
+        if not havia:
+            raise ConsultaPJeIndisponivel(
+                "A linha do tempo nao trouxe documento nenhum para ler.")
+        raise ConsultaPJeIndisponivel(
+            f"Nao ha documento {pedido!r} nesta linha do tempo. "
+            f"Ha, entre outros: {', '.join(havia)}.")
+    return {
+        "identificador": str(escolhido["identificador"]),
+        "rotulo": escolhido.get("descricao") or "",
+        "data": escolhido.get("data"),
+        "seletor": seletor_do_documento(escolhido["identificador"],
+                                        escolhido.get("endereco") or ""),
+    }

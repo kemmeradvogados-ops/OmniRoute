@@ -2077,3 +2077,220 @@ def test_o_pje_decide_pela_funcao_e_nao_pela_verdade_do_texto():
     assert "pediu_documentos(documentos)" in fonte
     assert "if not documentos:" not in fonte, (
         "esta era exatamente a linha que deixava 'nenhum' passar")
+
+
+# ==========================================================================
+# O ADAPTADOR DA LEITURA DE PECA SEM BAIXAR
+#
+# Escrito em 29/11/2026. O que estes testes guardam e a escolha do SELETOR: a
+# tela traz os itens como `divTimeLine:j_id410:0:j_id412:1:j_id423`, e `j_id`
+# e gerado pelo JavaServer Faces, mudando a cada versao do portal. Clicar por
+# ele funcionaria hoje e falharia na proxima atualizacao, abrindo o documento
+# errado ou nenhum.
+# ==========================================================================
+
+EVENTOS = [
+    {"data": "2026-10-15", "identificador": "312678280",
+     "descricao": "Notificação", "e_documento": True,
+     "endereco": "/1g/doc/312678280"},
+    {"data": "2026-10-15", "identificador": None,
+     "descricao": "EXPEDIÇÃO DE OUTROS DOCUMENTOS.", "e_documento": False,
+     "endereco": ""},
+    {"data": "2024-06-24", "identificador": "128507266",
+     "descricao": "Petição Inicial", "e_documento": True, "endereco": ""},
+]
+
+
+def test_o_seletor_sai_do_endereco_quando_ele_traz_o_identificador():
+    from justica_mcp.pje import seletor_do_documento
+
+    seletor = seletor_do_documento("312678280", "/1g/doc/312678280")
+    assert 'a[href*="312678280"]' in seletor
+    assert "divEventosTimeLine" in seletor, "o seletor precisa ficar preso a linha do tempo"
+
+
+def test_sem_endereco_o_seletor_vai_pelo_texto_do_rotulo():
+    from justica_mcp.pje import seletor_do_documento
+
+    seletor = seletor_do_documento("128507266", "")
+    assert 'has-text("128507266")' in seletor
+    assert "divEventosTimeLine" in seletor
+
+
+def test_o_seletor_nunca_usa_identificador_de_elemento_do_portal():
+    """`j_id` e gerado pelo JavaServer Faces e muda a cada versao."""
+    from justica_mcp.pje import seletor_do_documento
+
+    for endereco in ("/1g/doc/312678280", ""):
+        assert "j_id" not in seletor_do_documento("312678280", endereco)
+
+
+def test_documento_sem_identificador_nao_tem_seletor():
+    import pytest as _p
+
+    from justica_mcp.pje import seletor_do_documento
+
+    with _p.raises(ValueError):
+        seletor_do_documento("", "/1g/doc/x")
+
+
+def test_sem_pedido_a_peca_e_a_mais_antiga_e_nao_a_primeira_da_lista():
+    """A lista vem do mais novo para o mais velho; a inicial e a mais antiga."""
+    from justica_mcp.pje import alvo_da_peca
+
+    alvo = alvo_da_peca(EVENTOS)
+    assert alvo["identificador"] == "128507266"
+    assert alvo["rotulo"] == "Petição Inicial"
+
+
+def test_o_identificador_pedido_manda():
+    from justica_mcp.pje import alvo_da_peca
+
+    assert alvo_da_peca(EVENTOS, "312678280")["identificador"] == "312678280"
+
+
+def test_movimento_sem_documento_nunca_e_escolhido():
+    from justica_mcp.pje import escolher_documento
+
+    escolhido = escolher_documento([EVENTOS[1]])
+    assert escolhido is None
+
+
+def test_pedido_que_nao_existe_recusa_dizendo_o_que_ha():
+    """Recusa muda manda o advogado adivinhar, e adivinhar custa outra
+    autenticacao."""
+    import pytest as _p
+
+    from justica_mcp.pje import ConsultaPJeIndisponivel, alvo_da_peca
+
+    with _p.raises(ConsultaPJeIndisponivel) as erro:
+        alvo_da_peca(EVENTOS, "999999999")
+    texto = str(erro.value)
+    assert "312678280" in texto and "128507266" in texto
+
+
+def test_linha_do_tempo_sem_documento_nenhum_diz_isso():
+    import pytest as _p
+
+    from justica_mcp.pje import ConsultaPJeIndisponivel, alvo_da_peca
+
+    with _p.raises(ConsultaPJeIndisponivel) as erro:
+        alvo_da_peca([EVENTOS[1]])
+    assert "documento nenhum" in str(erro.value)
+
+
+# -------------------- o adaptador contra navegador de verdade --------------------
+
+def _sem_navegador():
+    from conftest import navegador_de_teste
+
+    return navegador_de_teste() is None
+
+
+@pytest.mark.skipif(_sem_navegador(), reason="sem Chromium instalado")
+def test_o_seletor_acha_o_link_na_tela_e_a_peca_e_capturada(tmp_path):
+    """Ponta a ponta do adaptador: tela no formato do PJe, clique real.
+
+    Prova que o seletor escolhido CASA numa tela de verdade e que a peca
+    chega. O que este teste NAO prova, e nenhum teste local prova, e o
+    comportamento do PJe de verdade: la os autos abrem em aba nova e o clique
+    pode ser um envio do JavaServer Faces, e nao um link simples. Isso so se
+    sabe em campo.
+    """
+    import io
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from playwright.sync_api import sync_playwright
+    from pypdf import PdfWriter
+
+    from conftest import navegador_de_teste
+    from justica_mcp.captura import ler_peca_na_tela
+    from justica_mcp.core.guarda_navegacao import (GuardaNavegacao, Modo,
+                                                   Permissao)
+    from justica_mcp.pje import CONTEINER_DA_LINHA_DO_TEMPO, alvo_da_peca
+
+    escritor = PdfWriter()
+    escritor.add_blank_page(width=200, height=200)
+    buffer = io.BytesIO()
+    escritor.write(buffer)
+    pdf = buffer.getvalue()
+
+    # A tela traz o conteiner real e os itens com identificador do JavaServer
+    # Faces, como a de 23/10/2026: se o seletor dependesse deles, passaria
+    # aqui e quebraria no portal.
+    tela = (
+        '<!doctype html><meta charset="utf-8"><title>Autos</title>'
+        f'<div id="divTimeLine:divEventosTimeLine">'
+        '<div>15 out 2026</div>'
+        '<a id="divTimeLine:j_id410:0:j_id412:1:j_id423" href="/1g/doc/312678280">'
+        '312678280 - Notificação</a>'
+        '<div>24 jun 2024</div>'
+        '<a id="divTimeLine:j_id410:1:j_id412:0:j_id423" href="/1g/doc/128507266">'
+        '128507266 - Petição Inicial</a>'
+        '</div>'
+    ).encode("utf-8")
+
+    class Tratador(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_GET(self):
+            if self.path.startswith("/1g/doc/"):
+                dados, tipo = pdf, "application/pdf"
+            else:
+                dados, tipo = tela, "text/html; charset=utf-8"
+            self.send_response(200)
+            self.send_header("Content-Type", tipo)
+            self.send_header("Content-Length", str(len(dados)))
+            self.end_headers()
+            self.wfile.write(dados)
+
+    servidor = ThreadingHTTPServer(("127.0.0.1", 0), Tratador)
+    porta = servidor.server_address[1]
+    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    endereco = f"http://127.0.0.1:{porta}/"
+
+    eventos = [
+        {"data": "2026-10-15", "identificador": "312678280",
+         "descricao": "Notificação", "e_documento": True,
+         "endereco": "/1g/doc/312678280"},
+        {"data": "2024-06-24", "identificador": "128507266",
+         "descricao": "Petição Inicial", "e_documento": True,
+         "endereco": "/1g/doc/128507266"},
+    ]
+    alvo = alvo_da_peca(eventos, "128507266")
+    assert CONTEINER_DA_LINHA_DO_TEMPO in alvo["seletor"]
+
+    import re as _re
+
+    guarda = GuardaNavegacao(
+        modo=Modo.LEITURA,
+        permissoes=[Permissao(padrao_url=f"^{_re.escape(endereco)}",
+                              descricao="autos do processo, tela de teste",
+                              conferido_em="execucao atual",
+                              seletores_clicaveis=(alvo["seletor"],))],
+        permitir_download=True)
+
+    try:
+        with sync_playwright() as p:
+            navegador = p.chromium.launch(
+                executable_path=navegador_de_teste(), args=["--no-sandbox"])
+            try:
+                pagina = navegador.new_page()
+                pagina.goto(endereco)
+                lido = ler_peca_na_tela(
+                    pagina, guarda,
+                    clicar=lambda: pagina.click(alvo["seletor"]),
+                    peca=alvo["identificador"], ocr=False, segundos=2)
+            finally:
+                navegador.close()
+    finally:
+        servidor.shutdown()
+        servidor.server_close()
+
+    assert "erro" not in lido, lido
+    assert lido["folhas_na_peca"] == 1
+    assert lido["gravado"] is False
+    assert lido["endereco"].endswith("/1g/doc/128507266"), (
+        "clicou no documento errado: o seletor pegou outra linha")
