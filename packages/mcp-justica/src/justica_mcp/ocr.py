@@ -168,12 +168,14 @@ TEXTO_MAXIMO_DE_CARIMBO = 1500
 class MedidorDeImagem:
     """Abre o PDF uma vez e mede, folha a folha, quanto dela e imagem."""
 
-    def __init__(self, arquivo: Path) -> None:
+    def __init__(self, arquivo) -> None:
         self._documento = None
         try:
             import pypdfium2 as pdfium
 
-            self._documento = pdfium.PdfDocument(str(arquivo))
+            from .fonte import entrada_pdfium
+
+            self._documento = pdfium.PdfDocument(entrada_pdfium(arquivo))
         except Exception:
             self._documento = None
 
@@ -221,20 +223,24 @@ def _pasta_do_cache() -> Path:
     return pasta
 
 
-def _chave(arquivo: Path, folha: int) -> str:
-    """Nome, tamanho e data de modificacao do arquivo, mais a folha.
+def _chave(arquivo, folha: int) -> str:
+    """O que identifica a fonte, mais a folha.
 
-    Nao e o conteudo inteiro de proposito: hashear 25 MB a cada leitura
-    custaria mais do que o reconhecimento de uma folha. Se o arquivo for
-    regravado, tamanho ou data mudam e a chave muda junto.
+    Em disco: nome, tamanho e data de modificacao. Nao e o conteudo inteiro de
+    proposito: hashear 25 MB a cada leitura custaria mais do que o
+    reconhecimento de uma folha. Se o arquivo for regravado, tamanho ou data
+    mudam e a chave muda junto.
+
+    Em memoria nao ha nome nem data, e os bytes ja estao na mao: ali a
+    identidade e o resumo do conteudo. Quem sabe a diferenca e `fonte.py`.
     """
-    info = arquivo.stat()
-    base = f"{arquivo.name}|{info.st_size}|{int(info.st_mtime)}|{folha}|" \
-           f"{VERSAO_DO_CACHE}|{RESOLUCAO}"
+    from .fonte import identidade
+
+    base = f"{identidade(arquivo)}|{folha}|{VERSAO_DO_CACHE}|{RESOLUCAO}"
     return hashlib.sha256(base.encode("utf-8")).hexdigest()[:32]
 
 
-def do_cache(arquivo: Path, folha: int) -> Optional[dict]:
+def do_cache(arquivo, folha: int) -> Optional[dict]:
     try:
         caminho = _pasta_do_cache() / f"{_chave(arquivo, folha)}.json"
         if caminho.is_file():
@@ -244,7 +250,7 @@ def do_cache(arquivo: Path, folha: int) -> Optional[dict]:
     return None
 
 
-def _para_o_cache(arquivo: Path, folha: int, dados: dict) -> None:
+def _para_o_cache(arquivo, folha: int, dados: dict) -> None:
     try:
         caminho = _pasta_do_cache() / f"{_chave(arquivo, folha)}.json"
         caminho.write_text(json.dumps(dados, ensure_ascii=False),
@@ -255,7 +261,7 @@ def _para_o_cache(arquivo: Path, folha: int, dados: dict) -> None:
 
 # --------------------------- reconhecimento ---------------------------
 
-def _imagem_da_folha(arquivo: Path, folha: int, destino: Path) -> None:
+def _imagem_da_folha(arquivo, folha: int, destino: Path) -> None:
     """Grava a folha como imagem em tons de cinza (PGM), que o Tesseract le.
 
     PGM e de proposito: e o formato mais simples que existe (um cabecalho de
@@ -264,7 +270,9 @@ def _imagem_da_folha(arquivo: Path, folha: int, destino: Path) -> None:
     """
     import pypdfium2 as pdfium
 
-    documento = pdfium.PdfDocument(str(arquivo))
+    from .fonte import entrada_pdfium
+
+    documento = pdfium.PdfDocument(entrada_pdfium(arquivo))
     try:
         pagina = documento[folha - 1]
         mapa = pagina.render(scale=RESOLUCAO / 72, grayscale=True)
@@ -324,7 +332,7 @@ def _texto_da_tsv(tsv: str) -> tuple[str, float, int]:
     return texto.strip(), media, sum(len(v) for v in linhas.values())
 
 
-def reconhecer(arquivo: Path, folha: int) -> dict:
+def reconhecer(arquivo, folha: int) -> dict:
     """Le UMA folha por reconhecimento optico, usando o cache quando houver.
 
     Devolve {"texto", "confianca", "palavras", "do_cache"} ou {"erro"}.

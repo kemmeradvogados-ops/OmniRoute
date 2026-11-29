@@ -117,7 +117,7 @@ def achar_a_peca(pasta: Path, peca: int) -> Optional[Path]:
     return None
 
 
-def texto_das_folhas(arquivo: Path, de: int, ate: Optional[int],
+def texto_das_folhas(arquivo, de: int, ate: Optional[int],
                      teto: int = TETO_DE_CARACTERES,
                      ocr: bool = True,
                      teto_ocr: int = TETO_DE_OCR_POR_CHAMADA) -> dict:
@@ -140,7 +140,9 @@ def texto_das_folhas(arquivo: Path, de: int, ate: Optional[int],
         return {"erro": "pypdf nao esta instalado neste ambiente."}
 
     try:
-        leitor = PdfReader(str(arquivo))
+        from .fonte import entrada_pypdf
+
+        leitor = PdfReader(entrada_pypdf(arquivo))
         total = len(leitor.pages)
     except Exception as erro:
         return {"erro": f"O arquivo nao pode ser aberto ({type(erro).__name__})."}
