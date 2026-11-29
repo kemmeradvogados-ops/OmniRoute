@@ -79,8 +79,24 @@ class AdaptadorDataJud(AdaptadorBase):
         # proposito". O encadeamento com `or` confundia os dois: quem passasse
         # uma configuracao vazia esperando ficar sem chave acabava usando
         # silenciosamente a chave que estivesse no ambiente.
-        bruta = os.environ.get("DATAJUD_API_KEY", "") if chave is None else chave
-        self._chave = bruta.strip()
+        #
+        # O VALOR FICA GUARDADO, E NAO A LEITURA DO AMBIENTE. Ate 29/11/2026 o
+        # ambiente era lido AQUI, e isso quebrava em campo: `tools.py` constroi
+        # o adaptador no nivel do modulo, e esse modulo e importado por
+        # `server.py` na linha de import, ANTES de `construir()` chamar
+        # `carregar_env()`. A chave gravada no `.env` nunca chegava, e a
+        # extensao respondia que ela nao existia, com ela gravada e correta.
+        #
+        # Consertar a ORDEM dos imports resolveria hoje e voltaria a quebrar na
+        # primeira reordenacao, inclusive automatica. Lendo na hora do uso, a
+        # ordem deixa de importar.
+        self._passada: Optional[str] = chave
+
+    @property
+    def _chave(self) -> str:
+        if self._passada is not None:
+            return self._passada.strip()
+        return os.environ.get("DATAJUD_API_KEY", "").strip()
 
     @property
     def configurado(self) -> bool:
