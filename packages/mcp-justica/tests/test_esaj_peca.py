@@ -323,3 +323,42 @@ def test_o_reconhecimento_da_pasta_recusa_sem_a_confirmacao_e_nao_autentica(
                        "--processo", "0000001-78.2020.8.26.0100"])
     assert codigo == 1
     assert "--confirmo-tentativa-unica" in capsys.readouterr().err
+
+
+def test_o_manifesto_nao_promete_menos_portais_do_que_o_codigo_atende():
+    """Descricao de ferramenta e contrato: e por ela que o agente decide se
+    vale tentar.
+
+    Esta semana custou tres vezes o preco de informacao duplicada que
+    diverge: tres listas de seletor de recado, duas de aviso e dois caminhos
+    de login. A descricao do manifesto e mais uma copia da mesma verdade, e
+    a hora de amarrar as duas e agora, nao depois de o agente recusar o e-SAJ
+    por ler uma descricao velha.
+    """
+    import inspect
+    import json
+    import pathlib
+    import re
+
+    from justica_mcp import portal
+
+    raiz = pathlib.Path(inspect.getfile(portal)).parents[2]
+    manifesto = json.loads((raiz / "conector" / "manifest.json").read_text(
+        encoding="utf-8"))
+    descricao = next(
+        t["description"] for t in manifesto["tools"]
+        if t["name"] == "justica_ler_peca_no_portal")
+
+    # Os sistemas que o codigo REALMENTE atende, lidos da fonte, e nao de uma
+    # segunda lista escrita a mao aqui, que divergiria igual.
+    fonte = inspect.getsource(portal.ler_peca_estruturada)
+    linha = re.search(r"ADAPTADORES_DE_LEITURA = \(([^)]*)\)", fonte)
+    assert linha, "nao achei a lista de adaptadores no codigo"
+    atendidos = re.findall(r'"([a-z-]+)"', linha.group(1))
+    assert atendidos, "a lista de adaptadores veio vazia"
+
+    baixa = descricao.lower()
+    faltando = [s for s in atendidos if s.lower() not in baixa]
+    assert not faltando, (
+        f"o manifesto nao menciona {faltando}, que o codigo atende. "
+        f"Descricao atual: {descricao!r}")
