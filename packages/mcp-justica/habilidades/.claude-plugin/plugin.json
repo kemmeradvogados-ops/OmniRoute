@@ -1,0 +1,17 @@
+{
+  "name": "justica-acesso-tribunais",
+  "version": "0.1.0",
+  "description": "Habilidades de acesso, uma por portal de tribunal que a extensao Justica da Kemmer Advogados ja leu em campo: PJe, e-SAJ, Portal de Servicos do Tribunal de Justica do Rio de Janeiro e eproc.",
+  "author": {
+    "name": "Kemmer Advogados"
+  },
+  "license": "UNLICENSED",
+  "keywords": [
+    "justica",
+    "tribunais",
+    "processo-eletronico",
+    "pje",
+    "esaj",
+    "eproc"
+  ]
+}

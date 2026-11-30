@@ -1,0 +1,13 @@
+{
+  "name": "kemmer-justica",
+  "owner": {
+    "name": "Kemmer Advogados"
+  },
+  "plugins": [
+    {
+      "name": "justica-acesso-tribunais",
+      "source": "./",
+      "description": "Uma habilidade por portal de tribunal, com o que foi medido em campo sobre entrada, segunda etapa, consulta gratuita e leitura de pecas."
+    }
+  ]
+}

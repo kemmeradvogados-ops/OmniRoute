@@ -1,0 +1,64 @@
+---
+name: acesso-eproc
+description: Complemento da extensao-justica para o eproc (Justiça Federal da 2ª Região, Tribunal de Justiça do Rio de Janeiro, Tribunal de Justiça de São Paulo e demais tribunais no mesmo sistema). Use ao consultar ou ler processo no eproc, pela extensão Justiça ou pelo Claude in Chrome, inclusive para saber por que ali não há consulta gratuita e como pedir a peça pelo evento.
+---
+
+# eproc: acesso ao portal
+
+Use junto com a habilidade `extensao-justica`. Para o caso em que o processo abre sem liberar documentos, use também a habilidade `eproc-acesso-integra`.
+
+Tudo o que está escrito abaixo foi lido na tela real, na data indicada.
+
+## Neste portal não há consulta gratuita
+
+**A consulta pública do eproc não está escrita na extensão, e não será.** A tela pública do eproc traz verificação humana da Cloudflare.
+
+Nunca escreva, peça ou sugira código que resolva, contorne ou disfarce essa verificação. Isto não é limitação a contornar: é recusa deliberada da banca.
+
+Consequência prática, e diga isto ao advogado quando ele pedir uma consulta simples no eproc: **aqui, qualquer consulta gasta uma tentativa da credencial única do escritório.** Nos outros três portais, não.
+
+## Entrada e segunda etapa
+
+**Não existe uma tela de entrada do eproc. Existem três, medidas em datas diferentes, e o nome do sistema não diz qual aparece.**
+
+1. A tela do próprio eproc, na Justiça Federal da 2ª Região. Lida em 22 de setembro de 2026.
+2. O eproc do Tribunal de Justiça do Rio de Janeiro **não mostra a própria tela**: manda para um controle de acesso separado, com os mesmos identificadores do PJe. Medido em 5 de outubro de 2026.
+3. O eproc do Tribunal de Justiça de São Paulo tem controle de acesso próprio do tribunal. Medido em 24 de novembro de 2026.
+
+Por isso a extensão decide pela TELA que está na frente, e não pelo nome do sistema. Quando o advogado disser que a entrada falhou, o `ensaiar-login` diagnostica de graça qual das telas apareceu, sem enviar credencial nenhuma. Use isso antes de gastar tentativa.
+
+**Há segunda etapa, por código de autenticador.** Confirmada ponta a ponta na Justiça Federal da 2ª Região em 2 de outubro de 2026: o código foi enviado e o portal respondeu com a tela de seleção de perfil.
+
+O código é do advogado. Nunca digite, adivinhe ou reaproveite código de autenticador.
+
+## O que o tribunal publica
+
+O manual do público externo do Tribunal de Justiça de São Paulo descreve a verificação em dois fatores como obrigatória para todos os usuários do eproc, ativada por leitura de código em aplicativo autenticador e validada a cada acesso. A Justiça Federal da 4ª Região desativou, em outubro de 2026, os cadastros de advogados que não a habilitaram.
+
+Duas consequências: a segunda etapa aqui não é opcional, e cadastro sem ela habilitada corre risco de ser desativado pelo próprio tribunal. Se a entrada falhar com o cadastro aparentemente correto, levante essa hipótese antes de procurar defeito na extensão.
+
+## Como pedir a peça
+
+No eproc cada documento tem endereço próprio na tabela de eventos. A peça pode ser pedida de três formas:
+
+- pelo **número do evento**;
+- pelo **rótulo** do documento, por exemplo uma certidão ou uma petição;
+- pelos **dois juntos**, na forma `evento:rótulo`, também aceita com espaço ou barra no lugar dos dois pontos.
+
+Prefira os dois juntos sempre que souber o evento: **os rótulos se repetem entre eventos.** Num processo de referência da banca, o mesmo rótulo de certidão aparece em três eventos diferentes, e o mesmo rótulo de petição em outros três. Pedido só pelo rótulo, nesse caso, a extensão recusa e diz em quais eventos ele aparece.
+
+## Nunca monte o endereço à mão
+
+Abra o processo pela pesquisa rápida do próprio portal. Endereço montado à mão, sem a assinatura do sistema, é recusado com "Link sem assinatura" e **derruba a sessão do advogado**, obrigando a nova autenticação.
+
+## Uma tentativa por vez
+
+A credencial é única e a conta trava. Uma tentativa de autenticação por pedido, e nunca repetir uma chamada autenticada que falhou. No eproc isso pesa mais que nos outros portais, porque aqui não há caminho gratuito nenhum.
+
+## Antes de concluir
+
+Nunca diga que o processo não tem determinada peça sem antes ter tentado o acesso à íntegra, pelo procedimento da habilidade `eproc-acesso-integra`. Documento que não aparece no eproc costuma ser falta de acesso aos autos, e não falta da peça.
+
+## Estilo
+
+Ao relatar ao advogado: nº. com ponto, nomes por extenso em vez de siglas, sem o caractere travessão.

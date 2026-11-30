@@ -274,15 +274,16 @@ def test_a_auditoria_sabe_quem_leu_a_peca(monkeypatch):
 # ========================================================= a porta comum
 
 def test_a_porta_da_leitura_reconhece_o_portal_de_servicos():
-    import inspect
+    """Le o VALOR da lista, e nao o texto do codigo-fonte.
 
+    Lia o texto ate 30/11/2026, e isso mordeu por engano no dia em que a
+    lista subiu de dentro da funcao para o modulo: o codigo continuava certo,
+    o teste e que procurava a linha onde ela nao estava mais.
+    """
     from justica_mcp import portal
 
-    fonte = inspect.getsource(portal.ler_peca_estruturada)
-    linha = [l for l in fonte.splitlines()
-             if "ADAPTADORES_DE_LEITURA" in l and "=" in l]
-    assert linha, "nao achei a lista de adaptadores"
-    assert "dcp" in linha[0], f"o Portal de Servicos ficou de fora: {linha[0]}"
+    assert "dcp" in portal.ADAPTADORES_DE_LEITURA, (
+        "o Portal de Servicos ficou de fora", portal.ADAPTADORES_DE_LEITURA)
 
 
 def test_no_portal_de_servicos_a_peca_e_pedida_pela_pagina():

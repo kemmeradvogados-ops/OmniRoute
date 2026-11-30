@@ -2570,6 +2570,19 @@ def _consulta_publica_do_portal_de_servicos(pagina, guarda, numero, url,
     print("  Use a ferramenta do conector para receber o conteudo.")
     return 0
 
+# Um adaptador por portal, como no resto do projeto. O Portal de Servicos
+# entrou em 30/11/2026: ate entao toda consulta nele gastava uma autenticacao
+# da conta do escritorio, mesmo quando a tela publica bastava, e ele e o
+# portal MAIS usado pela banca.
+#
+# FICA NO MODULO, e nao dentro da funcao, desde 30/11/2026: a habilidade que o
+# plugin distribui AFIRMA ao advogado quais portais tem consulta gratuita, e a
+# guarda daquele texto le esta tupla para conferir a afirmacao. Dentro da
+# funcao ela so era alcancavel lendo o codigo-fonte como texto, que e
+# justamente o tipo de conferencia que passa pelo motivo errado.
+SISTEMAS_COM_CONSULTA_PUBLICA = ("pje", "dcp", "esaj")
+
+
 def consulta_publica(tribunal: str, sistema: str, numero_processo: str, url: str,
                      *, oculto: bool = False, segundos: int = 30) -> int:
     """Consulta o processo na tela publica do portal, SEM autenticar.
@@ -2589,11 +2602,6 @@ def consulta_publica(tribunal: str, sistema: str, numero_processo: str, url: str
     from .core.cnj import NumeroCNJInvalido, parse_numero
     from .pje import ConsultaPJeIndisponivel, buscar_publico, linhas_do_resultado
 
-    # Um adaptador por portal, como no resto do projeto. O Portal de Servicos
-    # entrou em 30/11/2026: ate entao toda consulta nele gastava uma
-    # autenticacao da conta do escritorio, mesmo quando a tela publica
-    # bastava, e ele e o portal MAIS usado pela banca.
-    SISTEMAS_COM_CONSULTA_PUBLICA = ("pje", "dcp", "esaj")
     escolhido = (sistema or "").lower().strip()
     if escolhido not in SISTEMAS_COM_CONSULTA_PUBLICA:
         print(f"  [NAO IMPLEMENTADO] Consulta publica escrita para "
@@ -9657,6 +9665,15 @@ def _ler_peca_no_esaj(pagina, guarda, estado_local, identidade, *, numero,
     guardado["dados"] = lido
     return 0
 
+# UM MIOLO, UM ADAPTADOR POR PORTAL. O que varia de um para outro e so como
+# se chega ao documento; a captura, o texto e o reconhecimento optico sao os
+# mesmos, e vivem em `captura.py`.
+#
+# No modulo pelo mesmo motivo de `SISTEMAS_COM_CONSULTA_PUBLICA`: a habilidade
+# de cada portal afirma que a leitura de peca existe nele.
+ADAPTADORES_DE_LEITURA = ("pje", "esaj", "dcp", "eproc")
+
+
 def ler_peca_estruturada(
     tribunal: str,
     sistema: str,
@@ -9695,10 +9712,6 @@ def ler_peca_estruturada(
         )
 
     identidade = Identidade(tribunal, sistema)
-    # UM MIOLO, UM ADAPTADOR POR PORTAL. O que varia de um para outro e so
-    # como se chega ao documento; a captura, o texto e o reconhecimento
-    # optico sao os mesmos, e vivem em `captura.py`.
-    ADAPTADORES_DE_LEITURA = ("pje", "esaj", "dcp", "eproc")
     if identidade.sistema not in ADAPTADORES_DE_LEITURA:
         raise NotImplementedError(
             f"A leitura de peca na tela ainda nao tem adaptador para "

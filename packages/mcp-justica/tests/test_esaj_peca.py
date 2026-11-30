@@ -338,7 +338,6 @@ def test_o_manifesto_nao_promete_menos_portais_do_que_o_codigo_atende():
     import inspect
     import json
     import pathlib
-    import re
 
     from justica_mcp import portal
 
@@ -349,12 +348,13 @@ def test_o_manifesto_nao_promete_menos_portais_do_que_o_codigo_atende():
         t["description"] for t in manifesto["tools"]
         if t["name"] == "justica_ler_peca_no_portal")
 
-    # Os sistemas que o codigo REALMENTE atende, lidos da fonte, e nao de uma
-    # segunda lista escrita a mao aqui, que divergiria igual.
-    fonte = inspect.getsource(portal.ler_peca_estruturada)
-    linha = re.search(r"ADAPTADORES_DE_LEITURA = \(([^)]*)\)", fonte)
-    assert linha, "nao achei a lista de adaptadores no codigo"
-    atendidos = re.findall(r'"([a-z-]+)"', linha.group(1))
+    # Os sistemas que o codigo REALMENTE atende, lidos do proprio valor, e
+    # nao de uma segunda lista escrita a mao aqui, que divergiria igual.
+    #
+    # Lia o texto do codigo-fonte ate 30/11/2026. Mordeu por engano quando a
+    # lista subiu para o modulo, que e o risco de toda guarda que confere
+    # TEXTO no lugar de COMPORTAMENTO.
+    atendidos = list(portal.ADAPTADORES_DE_LEITURA)
     assert atendidos, "a lista de adaptadores veio vazia"
 
     baixa = descricao.lower()
