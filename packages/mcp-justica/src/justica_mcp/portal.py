@@ -9411,6 +9411,59 @@ def reconhecer_pasta_digital(tribunal: str, numero_processo: str, *,
             or _porque_parou(erros.getvalue(), saida.getvalue(), codigo))
     return guardado["dados"]
 
+
+def _ler_peca_no_portal_de_servicos(pagina, guarda, estado_local, identidade, *,
+                                    numero, peca, solicitante, ocr, segundos,
+                                    guardado) -> int:
+    """O caminho do Portal de Servicos ate o texto de uma peca.
+
+    Tres passos, cada um ja provado em campo e nenhum escrito aqui de novo:
+    busca o processo, abre o Visualizador, que nasce de um clique e tem
+    endereco cifrado que nao se monta, e le a peca marcada.
+
+    A PECA SE PEDE PELA PAGINA, e nao pelo identificador: neste portal o
+    processo e um documento continuo e o indice da a pagina em que cada uma
+    comeca. A traducao, com a recusa explicada, fica em `pagina_pedida`.
+
+    NAO ACEITA TERMO e nao abre expediente: ler peca e ato de leitura, e o
+    que dispara ciencia mora em outra tela.
+    """
+    from .dcp import ConsultaIndisponivel, DownloadIndisponivel
+    from .dcp import abrir_visualizador
+    from .dcp import buscar as buscar_dcp
+    from .dcp import ler_peca_no_visualizador, pagina_pedida
+
+    try:
+        pagina_inicial = pagina_pedida(peca)
+    except ConsultaIndisponivel as exc:
+        # ANTES DE QUALQUER REDE. Pedido que nao da para entender nao vale
+        # uma autenticacao da conta do escritorio.
+        guardado["erro"] = str(exc)
+        return 1
+
+    try:
+        buscar_dcp(pagina, guarda, numero, segundos=segundos)
+        janela = abrir_visualizador(pagina, guarda, segundos)
+    except ConsultaIndisponivel as exc:
+        guardado["erro"] = str(exc)
+        return 1
+
+    try:
+        lido = ler_peca_no_visualizador(
+            janela, guarda, pagina_inicial=pagina_inicial,
+            estado=estado_local, solicitante=solicitante,
+            tribunal=identidade.tribunal, numero=numero.formatado, ocr=ocr)
+    except (ConsultaIndisponivel, DownloadIndisponivel) as exc:
+        guardado["erro"] = str(exc)
+        return 1
+
+    if "erro" in lido:
+        guardado["erro"] = lido["erro"]
+        guardado["detalhe"] = lido.get("motivo", "")
+        return 1
+    guardado["dados"] = lido
+    return 0
+
 def _ler_peca_no_esaj(pagina, guarda, estado_local, identidade, *, numero,
                       peca, solicitante, ocr, segundos, guardado) -> int:
     """O caminho do e-SAJ ate o texto de uma peca.
@@ -9498,7 +9551,7 @@ def ler_peca_estruturada(
     # UM MIOLO, UM ADAPTADOR POR PORTAL. O que varia de um para outro e so
     # como se chega ao documento; a captura, o texto e o reconhecimento
     # optico sao os mesmos, e vivem em `captura.py`.
-    ADAPTADORES_DE_LEITURA = ("pje", "esaj")
+    ADAPTADORES_DE_LEITURA = ("pje", "esaj", "dcp")
     if identidade.sistema not in ADAPTADORES_DE_LEITURA:
         raise NotImplementedError(
             f"A leitura de peca na tela ainda nao tem adaptador para "
@@ -9527,6 +9580,12 @@ def ler_peca_estruturada(
     guardado: dict = {}
 
     def capturar(pagina, guarda, estado_local, identidade_viva):
+        if identidade_viva.sistema == "dcp":
+            return _ler_peca_no_portal_de_servicos(
+                pagina, guarda, estado_local, identidade_viva,
+                numero=numero, peca=peca, solicitante=solicitante, ocr=ocr,
+                segundos=segundos, guardado=guardado)
+
         if identidade_viva.sistema == "esaj":
             return _ler_peca_no_esaj(
                 pagina, guarda, estado_local, identidade_viva,

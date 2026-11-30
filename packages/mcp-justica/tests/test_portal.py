@@ -10507,14 +10507,28 @@ def leitura_sem_navegador(monkeypatch):
 
 def test_a_leitura_de_peca_recusa_portal_sem_adaptador(monkeypatch,
                                                        leitura_sem_navegador):
+    """Portal sem adaptador recusa, e recusa ANTES de autenticar.
+
+    O exemplo era `dcp` ate 30/11/2026, quando o Portal de Servicos ganhou o
+    seu adaptador e esta guarda acusou, com razao. A propriedade nao mudou,
+    so o portal que serve de exemplo: `eproc` ainda nao tem leitura de peca.
+
+    O que importa aqui nao e QUAL portal falta, e que a recusa venha antes da
+    rede: autenticar para so entao descobrir que nao ha caminho gastaria uma
+    tentativa da conta do escritorio por nada.
+    """
     from justica_mcp.portal import ler_peca_estruturada
 
-    _portal_configurado(monkeypatch, tribunal="TJRJ", sistema="dcp",
+    _portal_configurado(monkeypatch, tribunal="TJRJ", sistema="eproc",
                         url="https://portal.exemplo/", perfil="ADV")
 
     with pytest.raises(NotImplementedError) as erro:
-        ler_peca_estruturada("TJRJ", "dcp", PRIMEIRO_GRAU_RJ)
-    assert "'pje'" in str(erro.value)
+        ler_peca_estruturada("TJRJ", "eproc", PRIMEIRO_GRAU_RJ)
+    recusa = str(erro.value)
+    # A recusa NOMEIA os que existem, em vez de so negar: sem isso o
+    # advogado adivinha, e adivinhar custa outra tentativa.
+    for existente in ("'pje'", "'esaj'", "'dcp'"):
+        assert existente in recusa, recusa
     assert "url" not in leitura_sem_navegador, "autenticou sem adaptador"
 
 

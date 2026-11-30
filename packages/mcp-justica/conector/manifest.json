@@ -99,7 +99,7 @@
     },
     {
       "name": "justica_ler_peca_no_portal",
-      "description": "O texto de uma peça lida NA TELA do portal, sem baixar e sem gravar arquivo. Autentica e consome uma tentativa. Hoje no pje e no esaj; no esaj a peça é lida na Pasta Digital e é preciso dizer qual."
+      "description": "O texto de uma peça lida NA TELA do portal, sem baixar e sem gravar arquivo. Autentica e consome uma tentativa. Hoje no pje, no esaj e no dcp. No esaj a peça é lida na Pasta Digital; no dcp ela se pede pela PÁGINA em que começa, o número ao lado do nome no índice do Visualizador."
     },
     {
       "name": "justica_consultar_processo_autenticado",

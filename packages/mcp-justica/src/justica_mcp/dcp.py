@@ -1829,15 +1829,26 @@ def nome_sugerido(capturados: list) -> Optional[str]:
     return None
 
 
-def baixar_marcados(pagina: Any, guarda: Any, destino: Any, nome: str,
-                    segundos: int = TETO_DO_DOWNLOAD) -> str:
-    """Abre a caixa de download e salva SO o que esta marcado."""
+def pedir_os_marcados(pagina: Any, guarda: Any, segundos: int, *,
+                      gravar: Any) -> dict:
+    """Pede ao portal o arquivo do que esta MARCADO, e recolhe o que veio.
+
+    Separada de `baixar_marcados` em 30/11/2026, quando a leitura sem gravar
+    passou a precisar do mesmo pedido. A unica diferenca entre baixar e ler e
+    o que se faz com o resultado, entao o pedido e UM: copia-lo criaria o
+    quinto caso de informacao duplicada da semana.
+
+    `gravar` e o sorvedouro da descarga. O download passa o que grava; a
+    leitura passa `nao_gravar`. Essa costura ja existia desde outubro, para
+    outra finalidade, e e ela que torna isto possivel sem mexer no caminho
+    provado.
+    """
     from .core.guarda_navegacao import Acao
 
     botao = achar_botao_de_download(pagina)
     if botao is None:
         raise DownloadIndisponivel(
-            f"O botao {BOTAO_DE_DOWNLOAD!r} sumiu da barra. Nada foi baixado.")
+            f"O botao {BOTAO_DE_DOWNLOAD!r} sumiu da barra. Nada foi pedido.")
     alvo_do_botao = f'[aria-label="{BOTAO_DE_DOWNLOAD}"]'
     guarda.pode_executar(Acao.CLICAR, alvo_do_botao, url=pagina.url)
     clicar_com_jeito(botao)
@@ -1850,7 +1861,7 @@ def baixar_marcados(pagina: Any, guarda: Any, destino: Any, nome: str,
     if escolha is None:
         raise DownloadIndisponivel(
             f"A caixa de download nao mostrou {ESCOLHA_MARCADOS!r}. "
-            "Nada foi baixado.")
+            "Nada foi pedido.")
     alvo_da_escolha = f"texto={ESCOLHA_MARCADOS}"
     guarda.pode_executar(Acao.CLICAR, alvo_da_escolha, url=pagina.url)
     espera = espera_do_arquivo(segundos)
@@ -1864,13 +1875,29 @@ def baixar_marcados(pagina: Any, guarda: Any, destino: Any, nome: str,
     # janela morre nao da mais para perguntar a ela de quem ela era.
     contexto = contexto_de(pagina)
     capturados: list = []
-    parar_de_ouvir = escutar_descargas(
-        pagina, capturados, lambda baixado: _gravar(baixado, destino, nome))
+    parar_de_ouvir = escutar_descargas(pagina, capturados, gravar)
     try:
         clicar_com_jeito(escolha)
         parada = esperar_a_descarga(pagina, capturados, espera)
     finally:
         parar_de_ouvir()
+    return {"capturados": capturados, "parada": parada, "contexto": contexto,
+            "pasta_do_navegador": pasta_do_navegador,
+            "antes_do_pedido": antes_do_pedido}
+
+
+def baixar_marcados(pagina: Any, guarda: Any, destino: Any, nome: str,
+                    segundos: int = TETO_DO_DOWNLOAD) -> str:
+    """Abre a caixa de download e salva SO o que esta marcado."""
+
+    colhido = pedir_os_marcados(
+        pagina, guarda, segundos,
+        gravar=lambda baixado: _gravar(baixado, destino, nome))
+    capturados = colhido["capturados"]
+    parada = colhido["parada"]
+    contexto = colhido["contexto"]
+    pasta_do_navegador = colhido["pasta_do_navegador"]
+    antes_do_pedido = colhido["antes_do_pedido"]
     arquivo = arquivo_capturado(capturados)
     if arquivo:
         # QUAL REDEA entregou. Em 19/10/2026 o arquivo chegou pela primeira,
@@ -1910,6 +1937,87 @@ def baixar_marcados(pagina: Any, guarda: Any, destino: Any, nome: str,
         + parada + recado_de_gravacao(capturados)
         + recado_do_endereco(capturados) + recado_do_blob(capturados))
 
+
+
+def escolher_pela_pagina(indice: list, pagina_inicial: int) -> tuple:
+    """O UNICO documento que comeca na pagina pedida, ou uma recusa.
+
+    A pagina e a que aparece ao lado do nome no indice, como o advogado
+    explicou em 08/10/2026: e ela que identifica o documento para quem olha a
+    tela, entao e por ela que ele se pede.
+
+    Saiu de dentro de `baixar_uma_peca` em 30/11/2026, quando a LEITURA sem
+    gravar passou a precisar da mesma escolha. Copiar o trecho seria o quinto
+    caso de informacao duplicada da semana, e duplicata nao fica igual: fica
+    divergente.
+
+    Ambiguidade RECUSA. Pegar o documento errado seria pior que nao pegar
+    nenhum: o advogado leria a peca trocada sem ter como perceber.
+    """
+    escolhidos = [t for t in indice if t[0] == pagina_inicial]
+    if not escolhidos:
+        disponiveis = sorted({t[0] for t in indice})[:20]
+        raise DownloadIndisponivel(
+            f"Nenhum documento comeca na pagina {pagina_inicial}. "
+            f"O indice tem {len(indice)} documento(s); os primeiros comecam "
+            "nas paginas: " + ", ".join(str(p) for p in disponiveis) + ".")
+    if len(escolhidos) > 1:
+        raise DownloadIndisponivel(
+            f"{len(escolhidos)} documentos comecam na pagina {pagina_inicial}. "
+            "Pegar o errado seria pior que nao pegar. Nada foi marcado.")
+    inicio, elemento, marca = escolhidos[0]
+    if marca is None:
+        raise DownloadIndisponivel(
+            f"O documento da pagina {inicio} nao tem caixa de marcacao. "
+            "Nada foi marcado.")
+    return inicio, elemento, marca
+
+
+def nao_gravar(_baixado: Any) -> None:
+    """O sorvedouro da descarga no caminho que promete NAO gravar.
+
+    `escutar_descargas` ja recebe o gravador como parametro, e essa costura,
+    escrita em outubro para outra finalidade, e o que permite ler sem gravar
+    sem tocar no caminho do download.
+
+    Ele nao olha `path()` nem `save_as()` de proposito: ambos materializam o
+    arquivo, e materializar aqui faria a funcao mentir no seu nome.
+    """
+    return None
+
+
+# A assinatura que prova que o que veio e documento, e nao uma pagina de erro
+# com cara de arquivo. A mesma de `captura.py`, pelo mesmo motivo: em
+# 28/11/2026 uma resposta anunciada como PDF trazia `<!doctype ht`.
+ASSINATURA_DE_PDF = b"%PDF"
+
+
+def bytes_do_capturado(capturados: list) -> bytes:
+    """Os bytes do documento, SO da memoria, ou uma recusa explicada.
+
+    O download tem tres redeas e duas passam pelo disco. A leitura tem UMA:
+    o conteudo lido do blob, que e o unico instante em que o arquivo existe
+    sem ter tocado em disco nenhum. Cair nas outras gravaria arquivo
+    justamente no caminho que promete nao gravar.
+    """
+    registro = conteudo_capturado(capturados)
+    if registro is None:
+        if capturados:
+            raise DownloadIndisponivel(
+                "O portal anunciou o arquivo mas o conteudo nao veio para a "
+                "memoria. A leitura NAO cai para o disco: ela existe para nao "
+                "gravar. Para ter o arquivo, use o download."
+                + recado_do_blob(capturados))
+        raise DownloadIndisponivel(
+            "O portal nao anunciou arquivo nenhum. Nada foi lido, e nada foi "
+            "gravado.")
+    dados = registro["bytes"]
+    if not dados.startswith(ASSINATURA_DE_PDF):
+        raise DownloadIndisponivel(
+            f"O que veio nao comeca como PDF ({len(dados)} byte(s)). Ler isso "
+            "como peca devolveria lixo com aparencia de conteudo. Nada foi "
+            "lido.")
+    return dados
 
 def permitir_o_download_marcado(pagina: Any, guarda: Any) -> None:
     """Autoriza, de uma vez, os cliques do caminho da selecao."""
@@ -1953,23 +2061,7 @@ def baixar_uma_peca(pagina: Any, guarda: Any, destino: Any, chave: str,
             + "\n    A FORMA DA TELA, para achar onde o indice esta:\n    "
             + "\n    ".join(relatar_a_forma_do_visualizador(pagina)))
 
-    escolhidos = [t for t in indice if t[0] == pagina_inicial]
-    if not escolhidos:
-        disponiveis = sorted({t[0] for t in indice})[:20]
-        raise DownloadIndisponivel(
-            f"Nenhum documento comeca na pagina {pagina_inicial}. "
-            f"O indice tem {len(indice)} documento(s); os primeiros comecam "
-            "nas paginas: " + ", ".join(str(p) for p in disponiveis) + ".")
-    if len(escolhidos) > 1:
-        raise DownloadIndisponivel(
-            f"{len(escolhidos)} documentos comecam na pagina {pagina_inicial}. "
-            "Baixar o errado seria pior que nao baixar. Nada foi marcado.")
-
-    inicio, _elemento, marca = escolhidos[0]
-    if marca is None:
-        raise DownloadIndisponivel(
-            f"O documento da pagina {inicio} nao tem caixa de marcacao. "
-            "Nada foi baixado.")
+    inicio, _elemento, marca = escolher_pela_pagina(indice, pagina_inicial)
     desmarcar_tudo([t[2] for t in indice if t[2] is not None], pagina)
     if not marcar_item(marca, pagina):
         raise DownloadIndisponivel(
@@ -8270,3 +8362,129 @@ def buscar_publico(pagina: Any, guarda: Any, numero: Any, url_de_login: str,
     # proprio, e uma ficha trocada teria a cara da certa.
     conferir_a_ficha(pagina.inner_text("body"), numero)
     return getattr(pagina, "url", "") or destino
+
+
+def _registrar_leitura(*, estado: Any = None, solicitante: Any = None,
+                       tribunal: str = "", sistema: str = "dcp",
+                       numero: str = "", peca: str = "",
+                       resultado: str = "") -> None:
+    """Anota na auditoria que alguem LEU uma peca, e nunca derruba a leitura.
+
+    Com credencial compartilhada o portal do tribunal nao distingue quem
+    acessou, e esta e a unica resposta possivel a "quem leu esta peca".
+    Delega ao mesmo registro dos outros portais: auditoria em dois lugares
+    responderia a mesma pergunta de dois jeitos.
+    """
+    try:
+        from .captura import _registrar
+
+        _registrar(estado, solicitante, tribunal, sistema, numero, peca,
+                   resultado)
+    except Exception:
+        # NUNCA DERRUBA A LEITURA. A peca ja foi obtida e a autenticacao ja
+        # foi paga; perder tudo por falha de anotacao seria trocar o que
+        # importa pelo que apoia.
+        pass
+
+
+def ler_peca_no_visualizador(pagina: Any, guarda: Any, *, pagina_inicial: int,
+                             estado: Any = None,
+                             solicitante: Optional[str] = None,
+                             tribunal: str = "", numero: str = "",
+                             ocr: bool = True,
+                             segundos: int = TETO_DO_DOWNLOAD,
+                             segundos_do_indice: int = SEGUNDOS_DO_INDICE
+                             ) -> dict:
+    """Le UMA peca do Visualizador, sem gravar arquivo nenhum.
+
+    Recebe a pagina do Visualizador JA ABERTO: nao autentica, nao busca
+    processo e nao abre os autos. Cada um desses e ato separado, e e assim
+    que o projeto os mantem desde outubro.
+
+    O Visualizador deste portal nao tem um arquivo por peca: o processo e um
+    documento continuo, e o indice diz em que pagina cada peca comeca,
+    correcao do proprio advogado em 08/10/2026. Entao ler uma peca aqui e
+    marcar aquele item e pedir o arquivo so dele, que e o que o download de
+    uma peca ja fazia. A diferenca esta no fim: os bytes vao para a memoria,
+    e nao para o disco.
+
+    A UNICA REDEA E O BLOB. O download tem tres e duas passam pelo disco;
+    aceitar as outras aqui gravaria arquivo no caminho que promete nao
+    gravar. Ver `bytes_do_capturado`.
+    """
+    from .fonte import PecaEmMemoria
+    from .pecas import texto_das_folhas
+
+    permitir_o_download_marcado(pagina, guarda)
+    if not abrir_caixa_de_selecao(pagina, guarda):
+        raise DownloadIndisponivel(
+            f"O botao {BOTAO_CAIXA_DE_SELECAO!r} nao esta na barra. Sem a "
+            "caixa de selecao nao da para escolher uma peca.")
+
+    indice = esperar_o_indice(pagina, segundos_do_indice)
+    if not indice:
+        # A FORMA DA TELA VAI NA RECUSA. A autenticacao ja foi paga, e
+        # descobrir por que o indice nao veio custaria outra.
+        raise DownloadIndisponivel(
+            "O indice do Visualizador nao apareceu, entao nao da para saber "
+            "que pecas existem. A tela mostrou:\n  "
+            + "\n  ".join(relatar_a_forma_do_visualizador(pagina)))
+
+    inicio, _elemento, marca = escolher_pela_pagina(indice, pagina_inicial)
+    desmarcar_tudo([t[2] for t in indice if t[2] is not None], pagina)
+    if not marcar_item(marca, pagina):
+        raise DownloadIndisponivel(
+            f"A caixa da peca da pagina {inicio} nao ficou marcada. Pedir o "
+            "arquivo agora traria o processo inteiro. Nada foi lido.")
+    print(f"    Marcada 1 peca, a que comeca na pagina {inicio}.")
+
+    colhido = pedir_os_marcados(pagina, guarda, segundos, gravar=nao_gravar)
+    try:
+        dados = bytes_do_capturado(colhido["capturados"])
+    except DownloadIndisponivel as exc:
+        _registrar_leitura(estado=estado, solicitante=solicitante,
+                           tribunal=tribunal, numero=numero, peca=str(inicio),
+                           resultado=f"peca nao veio para a memoria: {exc}")
+        raise
+
+    peca = PecaEmMemoria(dados, rotulo=f"peca da pagina {inicio}")
+    lido = texto_das_folhas(peca, 1, None, ocr=ocr)
+    lido["peca"] = str(inicio)
+    lido["pagina_inicial"] = inicio
+    lido["bytes"] = len(dados)
+    # DITO EM VOZ ALTA, e nao presumido por quem le a resposta.
+    lido["gravado_em_disco"] = False
+    _registrar_leitura(
+        estado=estado, solicitante=solicitante, tribunal=tribunal,
+        numero=numero, peca=str(inicio),
+        resultado=("peca lida na memoria, sem gravar"
+                   if "erro" not in lido
+                   else f"peca obtida e ilegivel: {lido['erro']}"))
+    return lido
+
+
+def pagina_pedida(peca: str) -> int:
+    """Traduz o que o advogado pediu na PAGINA inicial do documento.
+
+    Nos outros dois portais a peca se pede pelo identificador do documento.
+    Aqui nao existe identificador por peca: o processo e um documento
+    continuo e o indice da a pagina em que cada uma comeca, correcao do
+    proprio advogado em 08/10/2026. Aceitar texto livre faria o programa
+    procurar o que nao existe e gastar a autenticacao para descobrir isso.
+
+    Em branco RECUSA, como no e-SAJ e ao contrario do PJe: sem ordem
+    conhecida, escolher sozinho seria o programa decidir que peca o advogado
+    vai ler.
+    """
+    limpo = (peca or "").strip()
+    if not limpo:
+        raise ConsultaIndisponivel(
+            "No Portal de Servicos preciso saber QUAL peca ler. Informe a "
+            "pagina em que ela comeca, que e o numero ao lado do nome no "
+            "indice do Visualizador.")
+    if not limpo.isdigit():
+        raise ConsultaIndisponivel(
+            f"{limpo!r} nao e uma pagina. Neste portal a peca se pede pela "
+            "PAGINA em que comeca, o numero ao lado do nome no indice do "
+            "Visualizador, e nao pelo nome do documento.")
+    return int(limpo)

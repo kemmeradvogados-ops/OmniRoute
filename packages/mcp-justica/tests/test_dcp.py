@@ -4291,7 +4291,7 @@ def test_o_download_usa_o_prazo_de_arquivo_e_nao_o_de_tela():
     from justica_mcp import dcp
 
     for funcao in (dcp.baixar_marcados, dcp.baixar_integra):
-        fonte = inspect.getsource(funcao)
+        fonte = _fonte_com_delegacao(funcao)
         assert "espera_do_arquivo(segundos)" in fonte
         assert "timeout=segundos * 1000" not in fonte
 
@@ -4302,7 +4302,7 @@ def test_a_espera_longa_e_anunciada_antes_de_comecar():
 
     from justica_mcp import dcp
 
-    fonte = inspect.getsource(dcp.baixar_marcados)
+    fonte = _fonte_com_delegacao(dcp.baixar_marcados)
     assert "Esperando ate" in fonte
     assert "gera o PDF" in fonte
 
@@ -6850,7 +6850,7 @@ def test_os_dois_caminhos_de_download_tentam_o_resgate():
     from justica_mcp import dcp
 
     for funcao in (dcp.baixar_marcados, dcp.baixar_integra):
-        fonte = inspect.getsource(funcao)
+        fonte = _fonte_com_delegacao(funcao)
         assert "resgatar_descarga(" in fonte, funcao.__name__
         assert "instantaneo_da_pasta(" in fonte, funcao.__name__
         # O instantaneo tem de ser tirado ANTES do pedido, senao o arquivo
@@ -7002,6 +7002,38 @@ def test_a_recusa_diz_o_TIPO_do_endereco_e_nao_o_endereco():
     assert "'blob'" in recado_do_endereco([{"url": "blob:https://x/abc"}])
 
 
+
+def _fonte_com_delegacao(funcao):
+    """A fonte da funcao, mais a do ajudante a que ela delega.
+
+    Em 30/11/2026 o pedido do arquivo marcado saiu de dentro de
+    `baixar_marcados` para `pedir_os_marcados`, porque a LEITURA sem gravar
+    passou a precisar do mesmo pedido e copia-lo seria o quinto caso de
+    informacao duplicada da semana.
+
+    As guardas abaixo liam a fonte de uma funcao so e passaram a acusar falta
+    de chamadas que apenas MUDARAM DE LUGAR. O comportamento nao mudou: as
+    tres redeas continuam em `baixar_marcados`, e o contexto e o instantaneo
+    da pasta sao os mesmos, vindos do ajudante.
+
+    Seguir a delegacao mantem a guarda valendo para o que ela existe: nenhuma
+    redea pode sumir. Sem isto, a alternativa seria afrouxa-la, e guarda
+    afrouxada para caber num refatoramento nao guarda mais nada.
+    """
+    import inspect
+
+    from justica_mcp import dcp
+
+    fonte = inspect.getsource(funcao)
+    if "pedir_os_marcados(" in fonte:
+        # O AJUDANTE VEM ANTES, porque e antes que ele roda. Uma destas
+        # guardas confere ORDEM, que o instantaneo da pasta seja tirado antes
+        # do resgate, e concatenar no fim inverteria a leitura e faria a
+        # guarda acusar uma inversao que nao existe.
+        fonte = inspect.getsource(dcp.pedir_os_marcados) + fonte
+    return fonte
+
+
 def test_as_tres_redeas_estao_nos_dois_caminhos_de_download():
     """Guarda de fonte, na ordem: canal, pasta do navegador, endereco."""
     import inspect
@@ -7009,7 +7041,7 @@ def test_as_tres_redeas_estao_nos_dois_caminhos_de_download():
     from justica_mcp import dcp
 
     for funcao in (dcp.baixar_marcados, dcp.baixar_integra):
-        fonte = inspect.getsource(funcao)
+        fonte = _fonte_com_delegacao(funcao)
         assert "arquivo_capturado(" in fonte, funcao.__name__
         assert "resgatar_descarga(" in fonte, funcao.__name__
         assert "baixar_pelo_endereco(" in fonte, funcao.__name__
