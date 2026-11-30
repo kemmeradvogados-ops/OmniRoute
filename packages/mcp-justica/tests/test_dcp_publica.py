@@ -231,18 +231,23 @@ def test_a_recusa_restante_nomeia_os_sistemas_que_existem():
 
 
 def test_um_sistema_sem_consulta_publica_continua_recusando(capsys):
-    """RODA o comando, em vez de ler a fonte. O e-SAJ nao tem consulta
-    publica escrita, e aceitar em silencio abriria um navegador para nada."""
+    """RODA o comando, em vez de ler a fonte. Aceitar em silencio um sistema
+    sem consulta publica abriria um navegador para nada.
+
+    O exemplo era `esaj` ate 30/11/2026, quando a medicao mostrou que as
+    telas dele sao publicas e a consulta foi escrita. Esta guarda acusou, com
+    razao, e o exemplo passou a ser `eproc`. Se um dia ele tambem tiver,
+    acusar sera de novo um acerto."""
     from justica_mcp import cli
 
     # `--url` porque o comando resolve o endereco do portal ANTES de chegar
     # a recusa, e sem `.env` ele pararia na resolucao, que e outra coisa. O
     # endereco e invalido de proposito: a recusa tem de vir antes de qualquer
     # rede.
-    codigo = cli.main(["consulta-publica", "--tribunal", "TJSP",
-                       "--sistema", "esaj",
-                       "--url", "https://exemplo.invalido/esaj/",
-                       "--processo", "0000001-78.2020.8.26.0100"])
+    codigo = cli.main(["consulta-publica", "--tribunal", "TJRJ",
+                       "--sistema", "eproc",
+                       "--url", "https://exemplo.invalido/eproc/",
+                       "--processo", "0000001-16.2019.8.19.0001"])
     assert codigo == 1
     saida = capsys.readouterr()
     assert "NAO IMPLEMENTADO" in (saida.err + saida.out)

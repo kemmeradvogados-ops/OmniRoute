@@ -2447,6 +2447,41 @@ def completar_seletores(args) -> None:
 
 
 
+
+def _consulta_publica_do_esaj(pagina, guarda, numero, segundos) -> int:
+    """A consulta publica do e-SAJ do Tribunal de Justica de Sao Paulo.
+
+    NAO RECEBE ENDERECO, e isso e deliberado: as telas dos dois graus sao
+    fixas no codigo desde setembro e publicas, medido em 30/11/2026. Exigir
+    chave do `.env` faria a consulta gratuita depender de configuracao que
+    ela nao usa.
+
+    O CONTEUDO NAO VAI PARA A TELA DO TERMINAL, pelo mesmo motivo dos demais:
+    saida de terminal e colada em conversa, e a pagina do processo traz
+    partes, advogados e movimentacao.
+    """
+    from .esaj import ConsultaESAJIndisponivel, buscar_publico, conferir_o_processo
+
+    try:
+        final = buscar_publico(pagina, guarda, numero, segundos)
+        conferir_o_processo(pagina, numero)
+    except ConsultaESAJIndisponivel as exc:
+        print(f"  [PAROU] {exc}", file=sys.stderr)
+        _relatar_tela(pagina, "TELA ONDE PAROU")
+        return 1
+
+    print(f"  Endereco: {endereco_sem_dado(final, 110)}")
+    print(f"  Grau: {numero.grau}o, deduzido do proprio numero.")
+    print("  A pagina abriu, e o numero nela confere com o pedido.")
+    try:
+        texto = pagina.inner_text("body") or ""
+    except Exception:
+        texto = ""
+    print(f"  Caracteres na pagina: {len(texto)}")
+    print("  O TEOR nao e impresso aqui, de proposito: esta saida e colada em")
+    print("  conversa, e a pagina traz partes, advogados e movimentacao.")
+    return 0
+
 def _consulta_publica_do_portal_de_servicos(pagina, guarda, numero, url,
                                             segundos) -> int:
     """A consulta publica do Portal de Servicos do Rio de Janeiro.
@@ -2504,7 +2539,7 @@ def consulta_publica(tribunal: str, sistema: str, numero_processo: str, url: str
     # entrou em 30/11/2026: ate entao toda consulta nele gastava uma
     # autenticacao da conta do escritorio, mesmo quando a tela publica
     # bastava, e ele e o portal MAIS usado pela banca.
-    SISTEMAS_COM_CONSULTA_PUBLICA = ("pje", "dcp")
+    SISTEMAS_COM_CONSULTA_PUBLICA = ("pje", "dcp", "esaj")
     escolhido = (sistema or "").lower().strip()
     if escolhido not in SISTEMAS_COM_CONSULTA_PUBLICA:
         print(f"  [NAO IMPLEMENTADO] Consulta publica escrita para "
@@ -2537,6 +2572,8 @@ def consulta_publica(tribunal: str, sistema: str, numero_processo: str, url: str
         if escolhido == "dcp":
             return _consulta_publica_do_portal_de_servicos(
                 pagina, guarda, numero, url, segundos)
+        if escolhido == "esaj":
+            return _consulta_publica_do_esaj(pagina, guarda, numero, segundos)
         try:
             try:
                 final = buscar_publico(pagina, guarda, numero, url, segundos)

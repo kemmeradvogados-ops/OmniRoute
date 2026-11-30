@@ -1722,3 +1722,229 @@ def permissao_da_pasta(endereco: str) -> str:
             "Sem endereco nao da para ancorar a permissao, e permissao sem "
             "ancora vale para o portal inteiro.")
     return f"^{re.escape(limpo)}"
+
+
+# ==========================================================================
+# CONSULTA PUBLICA, SEM LOGIN
+#
+# Medido em 30/11/2026, com navegador de verdade e sem autenticar:
+# `cposg/open.do?servico=190201` abre o formulario de consulta de SEGUNDO
+# GRAU sem pedir senha, com os campos exatamente como este arquivo ja os
+# conhece desde setembro. O mesmo vale para `cpopg` no primeiro grau.
+#
+# Ou seja, a consulta do e-SAJ nunca precisou de login, e a parte dificil ja
+# estava escrita: `buscar` abre a tela do grau certo, confere o que entrou no
+# campo mascarado e consulta. A consulta publica REAPROVEITA essa funcao
+# inteira; copia-la seria o quinto caso de informacao duplicada da semana.
+#
+# A unica diferenca e o comeco, e ela e real: `buscar` ancora a permissao de
+# origem em `pagina.url`, e numa aba recem aberta isso e `about:blank`, que
+# nao ancora nada.
+
+# Onde o portal escreve o numero do processo na pagina dele. Conferido em
+# campo em 22 de setembro de 2026, junto com os demais dados principais.
+CAMPO_DO_NUMERO_NA_PAGINA = "#numeroProcesso"
+
+
+def conferir_o_processo(pagina: Any, numero: NumeroCNJ) -> None:
+    """A pagina que voltou e a do processo pedido?
+
+    O portal pode cair noutro feito, ou devolver a lista, ou um recado. Ler
+    sem conferir entregaria o processo errado com a cara do certo, e ninguem
+    teria como perceber.
+
+    Ausencia do numero tambem recusa: nao achar o numero nao prova que a tela
+    e a certa.
+
+    Compara DIGITOS, e nao texto: a tela pode exibir com ou sem separadores.
+    """
+    alvo = None
+    try:
+        alvo = pagina.query_selector(CAMPO_DO_NUMERO_NA_PAGINA)
+    except Exception:
+        alvo = None
+    if alvo is None:
+        raise ConsultaESAJIndisponivel(
+            f"A tela nao mostra {CAMPO_DO_NUMERO_NA_PAGINA}, entao nao da "
+            f"para afirmar que ela e a pagina de {numero.formatado}. Pode ser "
+            "a lista de resultado, um recado do portal ou a propria tela de "
+            "busca. Nada foi lido.")
+    try:
+        texto = alvo.inner_text() or ""
+    except Exception:
+        texto = ""
+    digitos = re.sub(r"\D", "", texto)
+    pedido = re.sub(r"\D", "", numero.formatado)
+    if digitos != pedido:
+        raise ConsultaESAJIndisponivel(
+            f"A pagina aberta nao e a de {numero.formatado}: a tela mostra "
+            f"{texto.strip() or '(vazio)'}. Nada foi lido.")
+
+
+def buscar_publico(pagina: Any, guarda: Any, numero: NumeroCNJ,
+                   segundos: int = 45) -> str:
+    """Consulta o processo na tela publica do grau certo. Sem login.
+
+    Devolve o endereco em que parou. Nao abre documento, nao baixa nada e nao
+    encosta em expediente.
+
+    NAO LE O `.env`: as telas sao fixas no codigo e publicas, e exigir chave
+    aqui faria a consulta gratuita depender de configuracao que ela nao usa.
+    """
+    from .portal import _assentar, permissao_de_origem
+
+    from .core.guarda_navegacao import Acao
+
+    tela = tela_para(numero)
+    # A ORIGEM PRIMEIRO. `buscar` ancora a permissao em `pagina.url`, e numa
+    # aba recem aberta isso e `about:blank`: a permissao nasceria sem ancora,
+    # e a trava barraria a navegacao seguinte, com razao.
+    guarda.permissoes.append(permissao_de_origem(
+        tela.url, "tela publica de consulta do e-SAJ"))
+    guarda.avaliar(Acao.NAVEGAR, tela.url, url=tela.url).exigir()
+    pagina.goto(tela.url, timeout=segundos * 1000,
+                wait_until="domcontentloaded")
+    _assentar(pagina, segundos)
+
+    buscar(pagina, guarda, numero, segundos)
+    # A LISTA VEM ANTES DA TELA, no segundo grau. Medido em 30/11/2026: a
+    # busca cai num modal "SELECIONE O PROCESSO". Sem modal, isto nao faz
+    # nada, que e o caso comum do primeiro grau.
+    escolher_no_modal(pagina, guarda, numero, segundos)
+    return getattr(pagina, "url", "") or tela.url
+
+
+# ==========================================================================
+# O MODAL "SELECIONE O PROCESSO", do segundo grau
+#
+# Medido em 30/11/2026, sem login, no processo de referencia deste portal.
+#
+# No segundo grau a busca NAO cai na pagina do processo: cai num modal com um
+# radio `name=processoSelecionado` por opcao e o botao `#pbConsultar` para
+# confirmar. E o mesmo padrao do Portal de Servicos, onde a lista vem antes
+# da tela, e e por isso que `conferir_o_processo` recusou na primeira corrida
+# de campo: ela estava certa, e a tela e que era outra.
+#
+# A medicao trouxe TRES radios: um visivel, cujo cabecalho carrega o numero
+# pedido, e dois ocultos, que sao INCIDENTES do processo e so aparecem ao
+# expandir `#btnExpand`. Os incidentes nao trazem numero no item.
+#
+# Dai a regra: escolhe-se pelo NUMERO no cabecalho, nunca por posicao. O
+# primeiro radio ser o principal foi o que ESTA tela mostrou, e nao uma lei
+# do portal; amanha a ordem pode mudar, e posicao nao e identidade.
+
+RADIO_DA_ESCOLHA = "input[name=processoSelecionado]"
+ITEM_DA_ESCOLHA = "[class*=modal__lista-processos__item]"
+
+# O BOTAO DO MODAL, e nao o do formulario atras dele.
+#
+# A primeira medicao achou `#pbConsultar` com o texto "Consultar" e eu o tomei
+# pelo botao da lista. A corrida de campo desmentiu na hora, e com a mensagem
+# exata: "<div id=modalIncidentes> intercepts pointer events". Ou seja, o
+# `#pbConsultar` e o botao do formulario de busca, que ficou ATRAS do modal.
+#
+# Medido dentro de `#modalIncidentes`: o que confirma a escolha e
+# `#botaoEnviarIncidente`, de texto "Selecionar".
+BOTAO_DO_MODAL = "#botaoEnviarIncidente"
+
+# NUNCA CLICADOS, e por motivos diferentes: os dois primeiros fecham a lista
+# e jogam fora a busca ja feita; o terceiro revela incidentes, que sao outros
+# feitos e nao o processo pedido.
+NUNCA_CLICAR_NO_MODAL = ("#botaoFecharPopup", "#botaoFecharPopupIncidentes",
+                         "#btnExpand")
+
+_NUMERO_NA_TELA = re.compile(r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}")
+
+
+def radio_do_processo(entradas: list, numero: NumeroCNJ) -> str:
+    """O valor do radio cujo item traz o numero PEDIDO, ou uma recusa.
+
+    Compara digitos, porque a tela pode exibir com ou sem separadores.
+
+    Incidente nao tem numero no item, entao nunca e escolhido por aqui, e
+    isso e deliberado: incidente e outro feito, e abrir um no lugar do
+    pedido entregaria o processo errado com a cara do certo.
+    """
+    pedido = re.sub(r"\D", "", numero.formatado)
+    casam = [e for e in entradas
+             if re.sub(r"\D", "", e.get("numero_no_item") or "") == pedido]
+    if len(casam) == 1:
+        return casam[0]["valor"]
+    if len(casam) > 1:
+        raise ConsultaESAJIndisponivel(
+            f"{len(casam)} opcoes da lista trazem {numero.formatado}. Abrir a "
+            "errada seria pior que nao abrir. Nada foi aberto.")
+
+    havia = [e.get("numero_no_item") for e in entradas
+             if (e.get("numero_no_item") or "").strip()]
+    if havia:
+        raise ConsultaESAJIndisponivel(
+            f"Nenhuma opcao da lista e {numero.formatado}. A tela oferece: "
+            + ", ".join(sorted(set(havia))) + ". Nada foi aberto.")
+    raise ConsultaESAJIndisponivel(
+        f"A lista nao mostra numero de processo nenhum, entao nao da para "
+        f"achar {numero.formatado} nela. As opcoes sem numero sao incidentes, "
+        "que sao outros feitos. Nada foi aberto.")
+
+
+def entradas_da_escolha(pagina: Any) -> list:
+    """Os radios do modal, cada um com o numero que o item dele exibe.
+
+    So estrutura e numero de processo: nada do teor entra aqui.
+    """
+    try:
+        return pagina.evaluate(
+            """() => [...document.querySelectorAll(
+                   'input[name=processoSelecionado]')].map(r => {
+                 const item = r.closest('[class*=modal__lista-processos__item]')
+                           || r.closest('li') || r.parentElement;
+                 const texto = (item ? item.innerText : '') || '';
+                 const achado = texto.match(
+                     /\\d{7}-\\d{2}\\.\\d{4}\\.\\d\\.\\d{2}\\.\\d{4}/);
+                 return {valor: r.value, visivel: !!r.offsetParent,
+                         numero_no_item: achado ? achado[0] : ''};
+               })""")
+    except Exception:
+        return []
+
+
+def escolher_no_modal(pagina: Any, guarda: Any, numero: NumeroCNJ,
+                      segundos: int) -> bool:
+    """Escolhe o processo no modal, quando ele aparecer. Devolve se escolheu.
+
+    Sem modal, devolve falso e nao faz nada: no primeiro grau a busca costuma
+    cair direto na pagina do processo, e inventar um passo que a tela nao tem
+    quebraria o caminho que ja funciona.
+    """
+    from .core.guarda_navegacao import Acao, Permissao
+    from .portal import _assentar, elemento_visivel, permissao_efemera
+
+    entradas = entradas_da_escolha(pagina)
+    if not entradas:
+        return False
+
+    escolhido = radio_do_processo(entradas, numero)
+    guarda.permissoes.append(Permissao(
+        padrao_url=permissao_efemera(pagina.url).padrao_url,
+        descricao=f"escolha do processo {numero.formatado} na lista do e-SAJ",
+        conferido_em="execucao atual",
+        seletores_clicaveis=(f'{RADIO_DA_ESCOLHA}[value="{escolhido}"]',
+                             BOTAO_DO_MODAL),
+    ))
+    alvo = f'{RADIO_DA_ESCOLHA}[value="{escolhido}"]'
+    guarda.pode_executar(Acao.CLICAR, alvo, url=pagina.url)
+    pagina.check(alvo)
+
+    guarda.pode_executar(Acao.CLICAR, BOTAO_DO_MODAL, url=pagina.url)
+    botao = elemento_visivel(pagina, BOTAO_DO_MODAL)
+    if botao is None:
+        raise ConsultaESAJIndisponivel(
+            f"O botao {BOTAO_DO_MODAL} nao esta na lista. O processo foi "
+            "marcado e nada foi aberto.")
+    botao.click()
+    try:
+        pagina.wait_for_load_state("networkidle", timeout=segundos * 1000)
+    except Exception:
+        pass
+    _assentar(pagina, segundos)
+    return True
