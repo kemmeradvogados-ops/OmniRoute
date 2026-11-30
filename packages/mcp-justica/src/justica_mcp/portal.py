@@ -9414,7 +9414,7 @@ def reconhecer_pasta_digital(tribunal: str, numero_processo: str, *,
 
 def _ler_peca_no_portal_de_servicos(pagina, guarda, estado_local, identidade, *,
                                     numero, peca, solicitante, ocr, segundos,
-                                    guardado) -> int:
+                                    guardado, linha: int = 1) -> int:
     """O caminho do Portal de Servicos ate o texto de uma peca.
 
     Tres passos, cada um ja provado em campo e nenhum escrito aqui de novo:
@@ -9441,8 +9441,16 @@ def _ler_peca_no_portal_de_servicos(pagina, guarda, estado_local, identidade, *,
         guardado["erro"] = str(exc)
         return 1
 
+    # O RELATO DA LISTA E PEDIDO, e nao dispensado.
+    #
+    # Neste portal, havendo recurso, o MESMO numero aparece em mais de uma
+    # linha, uma por grau ou serventia, cada uma com acervo proprio. Ler sem
+    # dizer quantas havia entregaria a peca de um grau com a cara do outro, e
+    # nada na resposta denunciaria isso.
+    da_lista: dict = {}
     try:
-        buscar_dcp(pagina, guarda, numero, segundos=segundos)
+        buscar_dcp(pagina, guarda, numero, segundos=segundos, linha=linha,
+                   relato=da_lista)
         janela = abrir_visualizador(pagina, guarda, segundos)
     except ConsultaIndisponivel as exc:
         guardado["erro"] = str(exc)
@@ -9461,6 +9469,17 @@ def _ler_peca_no_portal_de_servicos(pagina, guarda, estado_local, identidade, *,
         guardado["erro"] = lido["erro"]
         guardado["detalhe"] = lido.get("motivo", "")
         return 1
+
+    quantas = da_lista.get("linhas") or 0
+    lido["linhas_do_resultado"] = quantas
+    lido["linha_aberta"] = linha
+    if quantas > 1:
+        # DITO EM VOZ ALTA, e nao deixado para quem ler adivinhar.
+        lido["aviso_das_linhas"] = (
+            f"A lista trouxe {quantas} linhas com este numero, e foi aberta a "
+            f"de numero {linha}. Processo com recurso aparece uma vez por grau "
+            "ou serventia, com acervo proprio em cada. Se a peca nao for a "
+            "esperada, repita com outra linha.")
     guardado["dados"] = lido
     return 0
 
@@ -9523,6 +9542,7 @@ def ler_peca_estruturada(
     solicitante: Optional[str] = None,
     ocr: bool = True,
     segundos: int = 45,
+    linha: int = 1,
 ) -> dict:
     """Le o TEXTO de uma peca, sem baixar e sem gravar arquivo.
 
@@ -9584,7 +9604,7 @@ def ler_peca_estruturada(
             return _ler_peca_no_portal_de_servicos(
                 pagina, guarda, estado_local, identidade_viva,
                 numero=numero, peca=peca, solicitante=solicitante, ocr=ocr,
-                segundos=segundos, guardado=guardado)
+                segundos=segundos, guardado=guardado, linha=linha)
 
         if identidade_viva.sistema == "esaj":
             return _ler_peca_no_esaj(

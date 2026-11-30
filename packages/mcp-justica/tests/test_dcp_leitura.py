@@ -307,3 +307,118 @@ def test_sem_pedido_o_portal_de_servicos_recusa_em_vez_de_escolher():
     with pytest.raises(ConsultaIndisponivel) as erro:
         pagina_pedida("")
     assert "qual" in str(erro.value).lower()
+
+
+# ============================================ a linha do resultado, e o grau
+#
+# Achado em 30/11/2026, ao escolher o processo de referencia deste portal: ele
+# esta em grau de recurso. No Portal de Servicos, havendo recurso, O MESMO
+# NUMERO APARECE EM MAIS DE UMA LINHA, uma por grau ou serventia, cada uma com
+# acervo proprio. O proprio `buscar` ja dizia isso, e ja aceitava escolher a
+# linha; a leitura escrita hoje nao passava adiante, e pegava sempre a
+# primeira.
+#
+# O estrago seria silencioso: a peca viria do grau errado, com a cara da
+# certa, e nada na resposta denunciaria isso.
+
+def test_a_leitura_aceita_escolher_a_linha_do_resultado():
+    import inspect
+
+    from justica_mcp import portal
+
+    assinatura = inspect.signature(portal.ler_peca_estruturada)
+    assert "linha" in assinatura.parameters, (
+        "a leitura nao deixa escolher a linha, e processo com recurso tem "
+        "mais de uma")
+
+
+def test_a_linha_pedida_chega_na_busca_do_portal_de_servicos(monkeypatch):
+    """Aceitar o parametro e nao usa-lo seria pior que nao aceitar: daria a
+    impressao de que a escolha foi respeitada.
+
+    Este teste EXECUTA o caminho. A primeira versao lia a fonte procurando
+    `linha=linha`, e passou com o defeito de volta porque o texto continuava
+    presente num ramo morto. Terceiro caso identico em dois dias: leitura de
+    fonte nao mede comportamento."""
+    from justica_mcp import dcp, portal
+
+    recebido = {}
+
+    def _busca(pagina, guarda, numero, *a, **kw):
+        recebido.update(kw)
+        return object()
+
+    monkeypatch.setattr(dcp, "buscar", _busca)
+    monkeypatch.setattr(dcp, "abrir_visualizador", lambda *a, **k: object())
+    monkeypatch.setattr(
+        dcp, "ler_peca_no_visualizador",
+        lambda *a, **k: {"texto": "x", "peca": "12", "folhas_na_peca": 1})
+
+    class _Id:
+        tribunal = "TJRJ"
+        sistema = "dcp"
+
+    class _Num:
+        formatado = "0000001-16.2019.8.19.0001"
+
+    guardado = {}
+    codigo = portal._ler_peca_no_portal_de_servicos(
+        object(), object(), None, _Id(), numero=_Num(), peca="12",
+        solicitante=None, ocr=False, segundos=10, guardado=guardado, linha=2)
+
+    assert codigo == 0, guardado
+    assert recebido.get("linha") == 2, (
+        f"a linha pedida nao chegou a busca: {recebido}")
+    assert recebido.get("relato") is not None, (
+        "o relato da lista nao foi pedido, entao nao da para saber quantas "
+        "linhas havia")
+
+
+def test_quantas_linhas_havia_chega_a_quem_le():
+    """Com mais de uma linha, "li a peca" nao basta: sem saber que havia
+    outras, o advogado nao tem como desconfiar do grau."""
+    import inspect
+
+    from justica_mcp import portal
+
+    fonte = inspect.getsource(portal._ler_peca_no_portal_de_servicos)
+    assert "relato" in fonte, "o relato da lista nao e pedido"
+    assert "linhas_do_resultado" in fonte, (
+        "quantas linhas havia nao chega ao resultado")
+
+
+def test_a_linha_de_comando_deixa_escolher_a_linha_do_resultado(monkeypatch,
+                                                                capsys):
+    """RODA o comando, em vez de ler a fonte. Ja houve dois casos nesta
+    semana de guarda que lia fonte e passava com o defeito de volta."""
+    from justica_mcp import cli, portal
+
+    visto = {}
+
+    def _espiao(*a, **kw):
+        visto.update(kw)
+        # As chaves que o relato da leitura usa. Devolver menos faria o teste
+        # morrer no relato e esconder o que ele mede, que e se a linha chegou.
+        return {"texto": "x", "peca": "12", "rotulo": "", "endereco": "",
+                "bytes": 10, "folhas_na_peca": 1, "de": 1, "ate": 1,
+                "folhas_com_texto": 1, "caracteres": 1}
+
+    monkeypatch.setattr(portal, "ler_peca_estruturada", _espiao)
+    monkeypatch.setattr("justica_mcp.pecas.gravar_o_texto",
+                        lambda *a, **k: "/tmp/x.txt")
+
+    cli.main(["ler-peca", "--tribunal", "TJRJ", "--sistema", "dcp",
+              "--processo", "0000001-16.2019.8.19.0001", "--peca", "12",
+              "--linha", "2", "--confirmo-tentativa-unica"])
+    assert visto.get("linha") == 2, (
+        f"a linha pedida nao chegou a leitura: {visto}")
+
+
+def test_sem_pedir_a_linha_vale_a_primeira():
+    """O padrao nao muda: quem nao pede continua abrindo a primeira."""
+    import inspect
+
+    from justica_mcp import portal
+
+    assinatura = inspect.signature(portal.ler_peca_estruturada)
+    assert assinatura.parameters["linha"].default == 1

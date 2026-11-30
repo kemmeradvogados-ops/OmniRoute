@@ -286,6 +286,11 @@ def main(argv: list[str] | None = None) -> int:
                     help="aceita o aviso de responsabilidade da resolucao "
                          "nº. 121 do Conselho Nacional de Justica. O aceite e "
                          "ato do advogado: so marque com o sim dele")
+    lp.add_argument("--linha", type=int, default=1,
+                    help="qual linha do resultado abrir, quando o portal "
+                         "trouxer mais de uma. No Portal de Servicos, havendo "
+                         "recurso, o mesmo numero aparece uma vez por grau ou "
+                         "serventia, com acervo proprio em cada")
     lp.add_argument("--sem-ocr", action="store_true", dest="sem_ocr",
                     help="pula o reconhecimento optico. Peca digitalizada "
                          "volta vazia")
@@ -588,7 +593,7 @@ def main(argv: list[str] | None = None) -> int:
                 lido = portal.ler_peca_estruturada(
                     args.tribunal, args.sistema, numero.formatado,
                     peca=args.peca, aceitar_termo=args.aceito_o_termo,
-                    ocr=not args.sem_ocr)
+                    ocr=not args.sem_ocr, linha=args.linha)
             except NotImplementedError as erro:
                 print(f"  {erro}", file=sys.stderr)
                 return 1
