@@ -257,14 +257,12 @@ def test_a_auditoria_sabe_quem_leu_a_peca_no_eproc(monkeypatch):
 
 
 def test_a_porta_da_leitura_reconhece_o_eproc():
-    import inspect
-
+    """Le o VALOR da lista, e nao o texto do codigo-fonte. Mesmo motivo do
+    teste irmao em `test_dcp_leitura.py`."""
     from justica_mcp import portal
 
-    fonte = inspect.getsource(portal.ler_peca_estruturada)
-    linha = [l for l in fonte.splitlines() if "ADAPTADORES_DE_LEITURA" in l
-             and "=" in l]
-    assert linha and "eproc" in linha[0], linha
+    assert "eproc" in portal.ADAPTADORES_DE_LEITURA, (
+        portal.ADAPTADORES_DE_LEITURA)
 
 
 # ================================ rotulo que se repete, e a promessa cumprida
@@ -338,3 +336,80 @@ def test_a_recusa_do_rotulo_repetido_ensina_a_forma_certa():
     with pytest.raises(DocumentoIndisponivel) as erro:
         escolher_documento_do_evento(REPETIDOS, "CERT1")
     assert "5:CERT1" in str(erro.value) or "evento:rotulo" in str(erro.value)
+
+
+# ===================================== a integra, antes de dizer que nao ha
+#
+# Dica do advogado Carlos Aragao, registrada em 30/11/2026, e ela corrige uma
+# falha real do caminho escrito hoje.
+#
+# O eproc abre o processo mas NAO libera os documentos ate se clicar em
+# "Acesso integra do processo", no quadro Acoes. Enquanto isso nao acontece,
+# os eventos aparecem sem ligacao, com parte dos anexos, ou com "evento nao
+# gerou documento" onde deveria haver peca.
+#
+# A extensao ja sabe clicar nesse link: `_acesso_a_integra`, em `portal.py`.
+# Mas so o caminho do DOWNLOAD o usa, e como alternativa. A leitura de peca
+# nao o conhecia, entao ela diria "nao achei" onde a resposta certa e "os
+# documentos ainda nao foram liberados".
+#
+# A diferenca nao e de redacao: lida como ausencia, o advogado para de
+# procurar uma peca que existe. A regra da propria dica e essa, em palavras:
+# nunca dizer que o processo nao tem a peca sem antes ter tentado a integra.
+
+SEM_DOCUMENTO = [
+    {"evento": "3", "data_hora": "10/05/2026", "descricao": "Peticao",
+     "documentos": []},
+    {"evento": "2", "data_hora": "09/05/2026", "descricao": "Juntada",
+     "documentos": []},
+]
+
+
+def test_tabela_com_eventos_e_nenhum_documento_fala_da_integra():
+    """Eventos existem, documento nenhum: o sinal classico de integra nao
+    liberada."""
+    from justica_mcp.documentos import DocumentoIndisponivel, escolher_documento_do_evento
+
+    with pytest.raises(DocumentoIndisponivel) as erro:
+        escolher_documento_do_evento(SEM_DOCUMENTO, "3")
+    texto = str(erro.value).lower()
+    assert "integra" in texto, texto
+    assert "acesso" in texto, texto
+
+
+def test_a_recusa_por_falta_de_integra_nao_afirma_que_a_peca_nao_existe():
+    """A regra da dica, em teste: nunca dizer que nao ha peca sem ter
+    tentado a integra."""
+    from justica_mcp.documentos import DocumentoIndisponivel, escolher_documento_do_evento
+
+    with pytest.raises(DocumentoIndisponivel) as erro:
+        escolher_documento_do_evento(SEM_DOCUMENTO, "3")
+    baixo = str(erro.value).lower()
+    # EXIGE A NEGACAO, e nao apenas a ausencia de frases.
+    #
+    # A primeira versao listava frases proibidas, e passou com o defeito de
+    # volta: a minha injecao escreveu "o processo esta sem pecas", forma que a
+    # lista nao previa. Lista de proibidas e sempre incompleta; a negacao
+    # explicita e verificavel.
+    assert "nao diz que o processo" in baixo, baixo
+    assert "costuma ser falta de acesso" in baixo, baixo
+
+
+def test_com_documentos_na_tabela_a_integra_nao_e_mencionada():
+    """Mencionar a integra quando ha documentos mandaria o advogado gastar
+    uma autenticacao a toa."""
+    from justica_mcp.documentos import DocumentoIndisponivel, escolher_documento_do_evento
+
+    with pytest.raises(DocumentoIndisponivel) as erro:
+        escolher_documento_do_evento(EVENTOS, "ZZZ9")
+    assert "integra" not in str(erro.value).lower()
+
+
+def test_evento_sem_documento_entre_outros_que_tem_nao_culpa_a_integra():
+    """O evento 1 nao tem documento, mas os outros tem: a integra esta
+    liberada, e aquele evento e que nao gerou peca."""
+    from justica_mcp.documentos import DocumentoIndisponivel, escolher_documento_do_evento
+
+    with pytest.raises(DocumentoIndisponivel) as erro:
+        escolher_documento_do_evento(EVENTOS, "1")
+    assert "integra" not in str(erro.value).lower()

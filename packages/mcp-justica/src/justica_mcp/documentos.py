@@ -263,6 +263,32 @@ def escolher_documento_do_evento(eventos: list, pedido: str = "") -> dict:
     ]
     rotulos = ", ".join(d.get("rotulo") or "?" for d in disponiveis) or "nenhum"
 
+    # A INTEGRA, ANTES DE DIZER QUE NAO HA.
+    #
+    # Dica do advogado em 30/11/2026: o eproc abre o processo mas NAO libera
+    # os documentos ate se clicar em "Acesso integra do processo", no quadro
+    # Acoes. Enquanto isso nao acontece, os eventos aparecem sem ligacao, com
+    # parte dos anexos, ou sem documento nenhum.
+    #
+    # A extensao ja sabe clicar nesse link, em `portal._acesso_a_integra`, mas
+    # so o caminho do download o usa. A leitura nao o conhecia, e diria "nao
+    # achei" onde a resposta certa e "os documentos ainda nao foram
+    # liberados". Lida como ausencia, o advogado para de procurar uma peca que
+    # existe.
+    #
+    # EVENTOS SIM, DOCUMENTOS NENHUM e o sinal. Com qualquer documento na
+    # tabela a integra esta liberada, e mencioná-la ali mandaria o advogado
+    # gastar uma autenticacao a toa.
+    if eventos and not disponiveis:
+        raise DocumentoIndisponivel(
+            "A tabela de eventos tem "
+            f"{len(eventos)} evento(s) e NENHUM documento. No eproc isso "
+            "costuma ser falta de acesso aos autos, e nao falta da peca: o "
+            "portal so libera os documentos depois do clique em \"Acesso "
+            "integra do processo\", no quadro Acoes, que pede o codigo do "
+            "autenticador ao advogado. Nada foi lido, e isto NAO diz que o "
+            "processo esta sem pecas.")
+
     procurado = (pedido or "").strip()
     if not procurado:
         raise DocumentoIndisponivel(
