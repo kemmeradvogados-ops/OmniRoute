@@ -9412,6 +9412,42 @@ def reconhecer_pasta_digital(tribunal: str, numero_processo: str, *,
     return guardado["dados"]
 
 
+
+def _ler_peca_no_eproc(pagina, guarda, estado_local, identidade, *, numero,
+                       peca, solicitante, ocr, segundos, guardado) -> int:
+    """O caminho do eproc ate o texto de uma peca.
+
+    O mais curto dos quatro, porque o que importa ja estava medido: a tabela
+    de eventos ja traz o endereco proprio de cada documento, e buscar pelo
+    endereco nao clica, nao navega e nao muda a pagina.
+
+    NAO ACEITA TERMO e nao abre expediente. A trava avalia o alvo ANTES da
+    rede, e barrada nada e buscado.
+    """
+    from .documentos import DocumentoIndisponivel, ler_peca_dos_eventos
+
+    try:
+        pagina, _tela = buscar_no_eproc(pagina, guarda, numero, segundos)
+    except Exception as exc:
+        guardado["erro"] = f"A busca nao chegou ao processo: {exc}"
+        return 1
+
+    try:
+        lido = ler_peca_dos_eventos(
+            pagina, guarda, peca=peca, estado=estado_local,
+            solicitante=solicitante, tribunal=identidade.tribunal,
+            numero=numero.formatado, ocr=ocr, segundos=segundos)
+    except DocumentoIndisponivel as exc:
+        guardado["erro"] = str(exc)
+        return 1
+
+    if "erro" in lido:
+        guardado["erro"] = lido["erro"]
+        guardado["detalhe"] = lido.get("motivo", "")
+        return 1
+    guardado["dados"] = lido
+    return 0
+
 def _ler_peca_no_portal_de_servicos(pagina, guarda, estado_local, identidade, *,
                                     numero, peca, solicitante, ocr, segundos,
                                     guardado, linha: int = 1) -> int:
@@ -9571,7 +9607,7 @@ def ler_peca_estruturada(
     # UM MIOLO, UM ADAPTADOR POR PORTAL. O que varia de um para outro e so
     # como se chega ao documento; a captura, o texto e o reconhecimento
     # optico sao os mesmos, e vivem em `captura.py`.
-    ADAPTADORES_DE_LEITURA = ("pje", "esaj", "dcp")
+    ADAPTADORES_DE_LEITURA = ("pje", "esaj", "dcp", "eproc")
     if identidade.sistema not in ADAPTADORES_DE_LEITURA:
         raise NotImplementedError(
             f"A leitura de peca na tela ainda nao tem adaptador para "
@@ -9600,6 +9636,12 @@ def ler_peca_estruturada(
     guardado: dict = {}
 
     def capturar(pagina, guarda, estado_local, identidade_viva):
+        if identidade_viva.sistema == "eproc":
+            return _ler_peca_no_eproc(
+                pagina, guarda, estado_local, identidade_viva,
+                numero=numero, peca=peca, solicitante=solicitante, ocr=ocr,
+                segundos=segundos, guardado=guardado)
+
         if identidade_viva.sistema == "dcp":
             return _ler_peca_no_portal_de_servicos(
                 pagina, guarda, estado_local, identidade_viva,

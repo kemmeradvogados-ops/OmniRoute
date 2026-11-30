@@ -28,6 +28,11 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import urljoin
 
+# NO NIVEL DO MODULO, de proposito: a leitura precisa dele como
+# atributo deste modulo. `extracao` nao importa `documentos`, entao
+# nao ha ciclo.
+from .extracao import extrair_eventos
+
 # Eventos cuja descricao sugere comunicacao processual. Nao sao bloqueados,
 # porque documento de evento e parte dos autos, mas vao sinalizados no relato
 # para o advogado conferir o que foi copiado.
@@ -217,3 +222,199 @@ def baixar_documentos_dos_eventos(
             resultado.copias.append(copia)
 
     return resultado
+
+
+# ==========================================================================
+# LER PECA SEM GRAVAR, NO EPROC
+#
+# Dos tres portais, este e o mais simples, e nao por sorte: o que importa ja
+# estava medido aqui desde outubro.
+#
+#   - `extrair_eventos` le a tabela `tblEventos`, e cada documento do evento
+#     ja vem com ROTULO e ENDERECO PROPRIO;
+#   - `baixar_documentos_dos_eventos` ja busca pelo endereco, com os cookies
+#     da sessao, sem clicar e sem navegar;
+#   - e ja confere se o que chegou e documento, depois de a auditoria de
+#     30/10/2026 flagrar tres telas gravadas como se fossem pecas.
+#
+# Entao aqui nao ha interceptacao de rede, como no PJe, nem blob, como no
+# Portal de Servicos. Ha uma busca por endereco cujos bytes PARAM NA MEMORIA.
+
+
+class DocumentoIndisponivel(RuntimeError):
+    """A peca nao foi obtida, e nada foi gravado."""
+
+
+def escolher_documento_do_evento(eventos: list, pedido: str = "") -> dict:
+    """O UNICO documento que o pedido identifica, ou uma recusa que lista.
+
+    O pedido casa com o NUMERO DO EVENTO, quando aquele evento tem um
+    documento so, ou com o ROTULO do documento. Evento com mais de um
+    documento recusa e lista os rotulos: pegar o errado seria pior que nao
+    pegar, porque o advogado leria outra peca sem ter como perceber.
+
+    Em branco RECUSA, como no e-SAJ e no Portal de Servicos. So o PJe escolhe
+    sozinho, e la porque a ordem da linha do tempo foi conferida em campo.
+    """
+    disponiveis = [
+        {"evento": e.get("evento", "?"), "descricao": e.get("descricao", ""),
+         **d}
+        for e in eventos for d in (e.get("documentos") or [])
+    ]
+    rotulos = ", ".join(d.get("rotulo") or "?" for d in disponiveis) or "nenhum"
+
+    procurado = (pedido or "").strip()
+    if not procurado:
+        raise DocumentoIndisponivel(
+            "Preciso saber QUAL peca ler: informe o numero do evento, quando "
+            f"ele tiver um documento so, ou o rotulo. Ha: {rotulos}.")
+
+    por_rotulo = [d for d in disponiveis
+                  if (d.get("rotulo") or "").strip() == procurado]
+    if len(por_rotulo) == 1:
+        return _conferir_o_endereco(por_rotulo[0])
+    if len(por_rotulo) > 1:
+        raise DocumentoIndisponivel(
+            f"Ha {len(por_rotulo)} documentos com o rotulo {procurado!r}. "
+            "Informe o numero do evento junto. Nada foi lido.")
+
+    do_evento = [d for d in disponiveis if d["evento"] == procurado]
+    if not do_evento:
+        raise DocumentoIndisponivel(
+            f"Nao achei {procurado!r} nos eventos. Ha: {rotulos}.")
+    if len(do_evento) > 1:
+        quais = ", ".join(d.get("rotulo") or "?" for d in do_evento)
+        raise DocumentoIndisponivel(
+            f"O evento {procurado} tem {len(do_evento)} documentos: {quais}. "
+            "Peca pelo rotulo. Nada foi lido.")
+    return _conferir_o_endereco(do_evento[0])
+
+
+def _conferir_o_endereco(documento: dict) -> dict:
+    """Endereco que nao da para buscar nao vira peca.
+
+    `javascript:` nao e endereco: o link depende de script da pagina, e o
+    caminho do download ja recusava esse caso. A leitura usa a MESMA regra,
+    porque duas regras para a mesma coisa divergem.
+    """
+    endereco = (documento.get("endereco") or "").strip()
+    if not endereco:
+        raise DocumentoIndisponivel(
+            f"O documento {documento.get('rotulo') or '?'} nao tem endereco. "
+            "Nada foi lido.")
+    if endereco.lower().startswith("javascript:"):
+        raise DocumentoIndisponivel(
+            f"O documento {documento.get('rotulo') or '?'} nao tem endereco "
+            "direto: o link depende de script da pagina. Nada foi lido.")
+    return documento
+
+
+def bytes_do_documento(pagina: Any, guarda: Any, endereco: str,
+                       segundos: int = 60) -> bytes:
+    """Busca o documento pelo endereco e devolve os bytes, SEM gravar.
+
+    Pelo endereco, com os cookies da sessao: nao clica, nao navega e nao muda
+    a pagina, que e o padrao do projeto desde a Fase 2.
+
+    A TRAVA AVALIA ANTES DA REDE. Barrada, nada e buscado: o alvo pode ser
+    expediente, e abrir expediente dispara a ciencia e inicia o prazo, por
+    forca da lei nº. 11.419/06, artigo 5º, § 3º.
+    """
+    from .core.guarda_navegacao import Acao
+
+    absoluto = urljoin(getattr(pagina, "url", "") or "", endereco)
+    decisao = guarda.avaliar(Acao.VISUALIZAR, absoluto, url=absoluto)
+    if not decisao.permitido:
+        raise DocumentoIndisponivel(
+            f"A trava barrou a leitura: {decisao.motivo}. Nada foi buscado.")
+
+    resposta = pagina.context.request.get(absoluto, timeout=segundos * 1000)
+    if not resposta.ok:
+        raise DocumentoIndisponivel(
+            f"O portal respondeu HTTP {resposta.status} ao pedido do "
+            "documento. Nada foi lido.")
+    conteudo = resposta.body()
+    if not _e_documento(conteudo):
+        # PAGINA NAO E PECA. Item 9 da auditoria de 30/10/2026: tres telas
+        # foram gravadas como se fossem pecas e anotadas como copias bem
+        # sucedidas. O que costuma vir assim e sessao expirada, tela de erro
+        # ou moldura de visualizador.
+        raise DocumentoIndisponivel(
+            f"O que o portal devolveu nao e documento ({len(conteudo or b'')} "
+            "byte(s)): costuma ser sessao expirada, tela de erro ou moldura "
+            "de visualizador. Nada foi lido.")
+    return conteudo
+
+
+def _registrar_leitura(*, estado: Any = None, solicitante: Any = None,
+                       tribunal: str = "", numero: str = "", peca: str = "",
+                       resultado: str = "") -> None:
+    """Anota que alguem LEU uma peca, e nunca derruba a leitura.
+
+    Delega ao mesmo registro dos outros portais: auditoria em dois lugares
+    responderia a mesma pergunta de dois jeitos.
+    """
+    try:
+        from .captura import _registrar
+
+        _registrar(estado, solicitante, tribunal, "eproc", numero, peca,
+                   resultado)
+    except Exception:
+        # A peca ja foi obtida e a autenticacao ja foi paga; perder tudo por
+        # falha de anotacao seria trocar o que importa pelo que apoia.
+        pass
+
+
+def ler_peca_dos_eventos(pagina: Any, guarda: Any, *, peca: str = "",
+                         estado: Any = None, solicitante: Optional[str] = None,
+                         tribunal: str = "", numero: str = "",
+                         ocr: bool = True, segundos: int = 60) -> dict:
+    """Le UMA peca do eproc, sem gravar arquivo nenhum.
+
+    Recebe a pagina do PROCESSO ja aberto: nao autentica e nao busca. O que
+    ela faz e escolher o documento entre os que a tabela de eventos ja lista,
+    buscar pelo endereco e parar na memoria.
+
+    Nao ha interceptacao de rede nem blob aqui: neste portal o endereco do
+    documento ja vem na propria tabela, e busca por endereco nao clica, nao
+    navega e nao muda a pagina.
+    """
+    from .fonte import PecaEmMemoria
+    from .pecas import texto_das_folhas
+
+    eventos = extrair_eventos(pagina)
+    if not eventos:
+        # AUSENCIA DE TABELA NAO E PROCESSO SEM PECAS. A autenticacao ja foi
+        # paga, e confundir as duas faria o advogado parar de procurar.
+        raise DocumentoIndisponivel(
+            "A tabela de eventos nao foi encontrada na tela, entao nao da "
+            "para saber que pecas existem. Isto NAO diz que o processo nao "
+            "tem pecas. Nada foi lido.")
+
+    escolhido = escolher_documento_do_evento(eventos, peca)
+    try:
+        dados = bytes_do_documento(pagina, guarda, escolhido["endereco"],
+                                   segundos)
+    except DocumentoIndisponivel as exc:
+        _registrar_leitura(estado=estado, solicitante=solicitante,
+                           tribunal=tribunal, numero=numero,
+                           peca=escolhido.get("rotulo") or "?",
+                           resultado=f"peca nao veio: {exc}")
+        raise
+
+    em_memoria = PecaEmMemoria(
+        dados, rotulo=f"peca {escolhido.get('rotulo')} do evento "
+                      f"{escolhido.get('evento')}")
+    lido = texto_das_folhas(em_memoria, 1, None, ocr=ocr)
+    lido["peca"] = escolhido.get("rotulo") or "?"
+    lido["evento"] = escolhido.get("evento") or "?"
+    lido["rotulo"] = escolhido.get("descricao") or ""
+    lido["bytes"] = len(dados)
+    # DITO EM VOZ ALTA, e nao presumido por quem le a resposta.
+    lido["gravado_em_disco"] = False
+    _registrar_leitura(
+        estado=estado, solicitante=solicitante, tribunal=tribunal,
+        numero=numero, peca=lido["peca"],
+        resultado=("peca lida na memoria, sem gravar" if "erro" not in lido
+                   else f"peca obtida e ilegivel: {lido['erro']}"))
+    return lido

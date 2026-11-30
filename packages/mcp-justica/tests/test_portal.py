@@ -10509,9 +10509,14 @@ def test_a_leitura_de_peca_recusa_portal_sem_adaptador(monkeypatch,
                                                        leitura_sem_navegador):
     """Portal sem adaptador recusa, e recusa ANTES de autenticar.
 
-    O exemplo era `dcp` ate 30/11/2026, quando o Portal de Servicos ganhou o
-    seu adaptador e esta guarda acusou, com razao. A propriedade nao mudou,
-    so o portal que serve de exemplo: `eproc` ainda nao tem leitura de peca.
+    O exemplo ja foi `dcp` e depois `eproc`: os dois ganharam adaptador em
+    30/11/2026 e esta guarda acusou nas duas vezes, com razao. A propriedade
+    nao mudou, so o portal que serve de exemplo. Hoje e a Central do Processo
+    Eletronico, `cpe`, que nao tem leitura de peca.
+
+    Se um dia ela tambem tiver, esta guarda vai acusar de novo, e sera de
+    novo um acerto: trocar o exemplo custa um minuto, e afrouxar a guarda
+    custaria a propriedade.
 
     O que importa aqui nao e QUAL portal falta, e que a recusa venha antes da
     rede: autenticar para so entao descobrir que nao ha caminho gastaria uma
@@ -10519,15 +10524,15 @@ def test_a_leitura_de_peca_recusa_portal_sem_adaptador(monkeypatch,
     """
     from justica_mcp.portal import ler_peca_estruturada
 
-    _portal_configurado(monkeypatch, tribunal="TJRJ", sistema="eproc",
+    _portal_configurado(monkeypatch, tribunal="STJ", sistema="cpe",
                         url="https://portal.exemplo/", perfil="ADV")
 
     with pytest.raises(NotImplementedError) as erro:
-        ler_peca_estruturada("TJRJ", "eproc", PRIMEIRO_GRAU_RJ)
+        ler_peca_estruturada("STJ", "cpe", PRIMEIRO_GRAU_RJ)
     recusa = str(erro.value)
     # A recusa NOMEIA os que existem, em vez de so negar: sem isso o
     # advogado adivinha, e adivinhar custa outra tentativa.
-    for existente in ("'pje'", "'esaj'", "'dcp'"):
+    for existente in ("'pje'", "'esaj'", "'dcp'", "'eproc'"):
         assert existente in recusa, recusa
     assert "url" not in leitura_sem_navegador, "autenticou sem adaptador"
 
