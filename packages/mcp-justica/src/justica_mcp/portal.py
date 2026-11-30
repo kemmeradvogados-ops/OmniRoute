@@ -987,16 +987,70 @@ def ensaiar_login(
                     return None
                 return el.is_enabled()
 
+            # A TELA MANDA, e nao o nome do sistema.
+            #
+            # Achado em campo em 30/11/2026, no eproc do Tribunal de Justica
+            # do Rio de Janeiro: o sistema e `eproc`, mas a tela e um
+            # Keycloak, e os campos do eproc existem no documento como restos
+            # OCULTOS. O ensaio os achava, tentava clicar, e travava trinta
+            # segundos num elemento que nao estava na tela.
+            #
+            # O caminho de login de verdade ja perguntava a tela; o ensaio
+            # ficara para tras. E aqui isso pesa mais: o ensaio existe para
+            # diagnosticar DE GRACA antes de gastar a tentativa da conta, e um
+            # ensaio que mente sobre os campos manda procurar defeito onde nao
+            # ha.
+            #
+            # Quem passou seletor na linha de comando continua mandando: a
+            # familia so preenche o que veio da tabela.
+            da_tela = familia_da_tela(pagina)
+            if da_tela is not None and da_tela["campo_usuario"] != campo_usuario:
+                print(f"  A TELA E DA FAMILIA {da_tela['nome']!r}, e nao a que o "
+                      "nome do sistema sugeria.")
+                print("  Seguindo os seletores da tela.")
+                if campo_usuario == da_tabela["campo_usuario"]:
+                    campo_usuario = da_tela["campo_usuario"]
+                if campo_senha == da_tabela["campo_senha"]:
+                    campo_senha = da_tela["campo_senha"]
+                if campo_senha_oculto == da_tabela["campo_senha_oculto"]:
+                    campo_senha_oculto = da_tela["campo_senha_oculto"]
+                if botao_entrar == da_tabela["botao_entrar"]:
+                    botao_entrar = da_tela["botao_entrar"]
+                # A PERMISSAO ACOMPANHA. Trocar o seletor sem trocar a
+                # autorizacao faria a trava barrar o preenchimento, e a falha
+                # pareceria do portal.
+                guarda.permissoes.append(Permissao(
+                    padrao_url=permissao.padrao_url,
+                    descricao=f"tela de login da familia {da_tela['nome']}, "
+                              "ensaio sem envio",
+                    conferido_em="execucao atual",
+                    seletores_clicaveis=(),
+                    seletores_preenchiveis=(campo_usuario, campo_senha),
+                ))
+                print()
+
             habilitado_antes = _estado_do_botao()
 
             for seletor, valor, rotulo in (
                 (campo_usuario, login, "usuario"),
                 (campo_senha, senha, "senha"),
             ):
-                elemento = achar_opcional(pagina, seletor)
+                # NA TELA, e nao no documento. `achar_opcional` encontra o
+                # resto oculto; clicar nele trava ate o teto do Playwright.
+                elemento = elemento_visivel(pagina, seletor)
                 if elemento is None:
-                    print(f"  [FALHA] Campo de {rotulo} nao encontrado: {seletor}")
-                    print("          A pagina mudou. Rode `reconhecer` de novo.")
+                    no_documento = achar_opcional(pagina, seletor) is not None
+                    print(f"  [FALHA] Campo de {rotulo} nao esta na tela: {seletor}")
+                    if no_documento:
+                        # DUAS CAUSAS MUITO DIFERENTES. Ausente quer dizer que
+                        # a tela mudou; presente e oculto quer dizer que esta
+                        # e outra tela, com restos desta.
+                        print("          Ele existe NO DOCUMENTO, mas fora da tela:")
+                        print("          provavelmente esta pagina e de outra familia,")
+                        print("          e o que se ve sao restos da anterior.")
+                        print("          Rode `tela --arquivo ultima --parte campos`.")
+                    else:
+                        print("          A pagina mudou. Rode `reconhecer` de novo.")
                     return 1
                 guarda.pode_executar(Acao.PREENCHER, seletor, url=url)
                 elemento.click()          # foco, dentro da tela autorizada
