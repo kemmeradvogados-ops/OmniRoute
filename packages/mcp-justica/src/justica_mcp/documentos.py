@@ -269,14 +269,41 @@ def escolher_documento_do_evento(eventos: list, pedido: str = "") -> dict:
             "Preciso saber QUAL peca ler: informe o numero do evento, quando "
             f"ele tiver um documento so, ou o rotulo. Ha: {rotulos}.")
 
+    # EVENTO E ROTULO JUNTOS, que e o que a recusa de rotulo repetido manda
+    # fazer. Medido em 30/11/2026, no proprio arquivo dos autos do processo de
+    # referencia: os rotulos SE REPETEM entre eventos, e `CERT1` aparece em
+    # tres deles. A recusa ja mandava informar o evento junto, e o codigo nao
+    # aceitava: mensagem que manda fazer o impossivel e pior que mensagem
+    # muda, porque o advogado tenta, falha e nao entende.
+    partido = re.split(r"[:/\s]+", procurado, maxsplit=1)
+    if len(partido) == 2 and partido[0].isdigit() and partido[1]:
+        evento_pedido, rotulo_pedido = partido[0], partido[1].strip()
+        exatos = [d for d in disponiveis
+                  if d["evento"] == evento_pedido
+                  and (d.get("rotulo") or "").strip() == rotulo_pedido]
+        if len(exatos) == 1:
+            return _conferir_o_endereco(exatos[0])
+        if len(exatos) > 1:
+            raise DocumentoIndisponivel(
+                f"O evento {evento_pedido} tem {len(exatos)} documentos "
+                f"chamados {rotulo_pedido!r}. Nada foi lido.")
+        raise DocumentoIndisponivel(
+            f"O evento {evento_pedido} nao tem {rotulo_pedido!r}. Ha: "
+            f"{rotulos}.")
+
     por_rotulo = [d for d in disponiveis
                   if (d.get("rotulo") or "").strip() == procurado]
     if len(por_rotulo) == 1:
         return _conferir_o_endereco(por_rotulo[0])
     if len(por_rotulo) > 1:
+        onde = ", ".join(sorted({d["evento"] for d in por_rotulo}, key=str))
+        exemplo = sorted({d["evento"] for d in por_rotulo}, key=str)[0]
+        # ENSINA A FORMA CERTA, com exemplo pronto. Dizer o que fazer, e nao
+        # so que deu errado.
         raise DocumentoIndisponivel(
-            f"Ha {len(por_rotulo)} documentos com o rotulo {procurado!r}. "
-            "Informe o numero do evento junto. Nada foi lido.")
+            f"{procurado!r} aparece em {len(por_rotulo)} eventos: {onde}. "
+            f"Informe evento:rotulo, por exemplo {exemplo}:{procurado}. "
+            "Nada foi lido.")
 
     do_evento = [d for d in disponiveis if d["evento"] == procurado]
     if not do_evento:

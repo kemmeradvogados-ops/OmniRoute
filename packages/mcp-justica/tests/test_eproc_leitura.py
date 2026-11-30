@@ -265,3 +265,76 @@ def test_a_porta_da_leitura_reconhece_o_eproc():
     linha = [l for l in fonte.splitlines() if "ADAPTADORES_DE_LEITURA" in l
              and "=" in l]
     assert linha and "eproc" in linha[0], linha
+
+
+# ================================ rotulo que se repete, e a promessa cumprida
+#
+# Medido em 30/11/2026, no proprio arquivo dos autos do processo de
+# referencia deste portal: os rotulos SE REPETEM entre eventos. `CERT1`
+# aparece nos eventos 3, 5 e 11; `PET1` nos eventos 7, 8 e 15.
+#
+# A recusa dizia "informe o numero do evento junto", e o codigo nao aceitava
+# isso. Mensagem que manda fazer o impossivel e pior que mensagem muda: ela
+# faz o advogado tentar, falhar e nao entender.
+
+REPETIDOS = [
+    {"evento": "3", "descricao": "Certidao",
+     "documentos": [{"rotulo": "CERT1", "endereco": "/doc?id=3"}]},
+    {"evento": "5", "descricao": "Certidao",
+     "documentos": [{"rotulo": "CERT1", "endereco": "/doc?id=5"}]},
+    {"evento": "11", "descricao": "Certidao",
+     "documentos": [{"rotulo": "CERT1", "endereco": "/doc?id=11"}]},
+]
+
+
+def test_rotulo_repetido_sozinho_recusa_e_diz_em_quais_eventos_ele_esta():
+    from justica_mcp.documentos import DocumentoIndisponivel, escolher_documento_do_evento
+
+    with pytest.raises(DocumentoIndisponivel) as erro:
+        escolher_documento_do_evento(REPETIDOS, "CERT1")
+    texto = str(erro.value)
+    for evento in ("3", "5", "11"):
+        assert evento in texto, texto
+
+
+def test_evento_e_rotulo_juntos_resolvem_a_ambiguidade():
+    """A recusa manda informar o evento junto. Este teste exige que isso
+    FUNCIONE, e nao apenas que seja dito."""
+    from justica_mcp.documentos import escolher_documento_do_evento
+
+    achado = escolher_documento_do_evento(REPETIDOS, "5:CERT1")
+    assert achado["endereco"] == "/doc?id=5"
+    assert achado["evento"] == "5"
+
+
+def test_o_separador_tolera_espaco_e_barra():
+    from justica_mcp.documentos import escolher_documento_do_evento
+
+    for pedido in ("11:CERT1", "11 CERT1", "11/CERT1"):
+        assert escolher_documento_do_evento(
+            REPETIDOS, pedido)["endereco"] == "/doc?id=11"
+
+
+def test_evento_e_rotulo_que_nao_combinam_recusam():
+    """Pedir CERT1 do evento 9, que nao tem CERT1, nao pode cair no do 3."""
+    from justica_mcp.documentos import DocumentoIndisponivel, escolher_documento_do_evento
+
+    with pytest.raises(DocumentoIndisponivel) as erro:
+        escolher_documento_do_evento(REPETIDOS, "9:CERT1")
+    # A MENSAGEM CERTA, e nao qualquer recusa. Sem a guarda, o pedido cai na
+    # porta generica e volta "nao achei '9:CERT1' nos eventos", que contem o
+    # digito 9 e passava a primeira versao deste teste. Sao conclusoes
+    # diferentes: uma diz que o evento 9 nao tem aquele documento, a outra
+    # sugere que o pedido inteiro nao foi entendido.
+    texto = str(erro.value)
+    assert "O evento 9 nao tem" in texto, texto
+    assert "nao achei" not in texto.lower(), texto
+
+
+def test_a_recusa_do_rotulo_repetido_ensina_a_forma_certa():
+    """Dizer o que fazer, e nao so que deu errado."""
+    from justica_mcp.documentos import DocumentoIndisponivel, escolher_documento_do_evento
+
+    with pytest.raises(DocumentoIndisponivel) as erro:
+        escolher_documento_do_evento(REPETIDOS, "CERT1")
+    assert "5:CERT1" in str(erro.value) or "evento:rotulo" in str(erro.value)
