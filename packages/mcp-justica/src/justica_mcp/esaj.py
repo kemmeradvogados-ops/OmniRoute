@@ -763,6 +763,23 @@ def abrir_pasta_digital(pagina: Any, guarda: Any, segundos: int) -> list[Any]:
 # depois de o identificador conhecido falhar.
 BOTAO_VISUALIZAR_AUTOS = "#linkPasta"
 
+# O BOTAO DOS AUTOS MUDA DE GRAU PARA GRAU, e isso so apareceu em 30/11/2026,
+# medindo a pagina publica de segundo grau: la o botao "Visualizar autos" e
+# `#pbVisualizarAutos`, e `#linkPasta` NAO EXISTE.
+#
+# O codigo conhecia so `#linkPasta`, visto no primeiro grau em setembro.
+# Procurar um identificador que a tela nao tem explica, sem nenhuma suposicao
+# adicional, por que a Pasta Digital nunca foi alcancada no segundo grau.
+#
+# Mesmo arranjo que a barra da Pasta Digital ja usa desde 22/09/2026: o
+# identificador declarado primeiro, o texto como rede. E o texto fica por
+# ultimo porque ele e o menos preciso, nao o mais.
+CANDIDATOS_DOS_AUTOS = (
+    "#linkPasta",            # primeiro grau, conferido em 22/09/2026
+    "#pbVisualizarAutos",    # segundo grau, medido em 30/11/2026
+    'text="Visualizar autos"',
+)
+
 # Conferido em campo em 22 de setembro de 2026, no relato da propria Pasta
 # Digital. Os botoes da barra inferior NAO tem texto: sao icones, e o relato os
 # mostrou com `texto=''`. Por isso os seletores por texto nao achavam nada,
@@ -1237,6 +1254,23 @@ def _esperar_o_documento_ficar_pronto(
         "PDF; processos grandes demoram. Vale repetir com --segundos maior.")}
 
 
+
+def achar_o_botao_dos_autos(pagina: Any) -> Optional[Any]:
+    """O botao "Visualizar autos", em qualquer dos graus, ou nada.
+
+    Procura os candidatos NA ORDEM: o identificador do primeiro grau, o do
+    segundo e, por ultimo, o texto. O texto fica por ultimo porque e o menos
+    preciso, e nao o mais: a pagina pode ter a palavra noutro lugar.
+    """
+    from .portal import elemento_visivel
+
+    for candidato in CANDIDATOS_DOS_AUTOS:
+        achado = elemento_visivel(pagina, candidato)
+        if achado is not None:
+            return achado
+    return None
+
+
 def copiar_autos_pelo_visualizador(
     pagina: Any, guarda: Any, destino: Any, chave: str, segundos: int
 ) -> dict[str, Any]:
@@ -1256,10 +1290,12 @@ def copiar_autos_pelo_visualizador(
 
     from .portal import _assentar, elemento_visivel
 
-    botao = elemento_visivel(pagina, BOTAO_VISUALIZAR_AUTOS)
+    botao = achar_o_botao_dos_autos(pagina)
     if botao is None:
         return {"situacao": "sem_botao",
-                "detalhe": f"Nao ha {BOTAO_VISUALIZAR_AUTOS} na pagina do processo."}
+                "detalhe": "Nao ha botao de Visualizar autos na pagina do "
+                           "processo. Procurados: "
+                           + ", ".join(CANDIDATOS_DOS_AUTOS) + "."}
 
     from .core.guarda_navegacao import Acao, Permissao
     from .portal import permissao_efemera
@@ -1268,7 +1304,9 @@ def copiar_autos_pelo_visualizador(
         padrao_url=permissao_efemera(pagina.url).padrao_url,
         descricao="Visualizar autos, autorizado pelo operador",
         conferido_em="execucao atual",
-        seletores_clicaveis=(BOTAO_VISUALIZAR_AUTOS,),
+        # TODOS OS CANDIDATOS, porque a trava confere o seletor clicado e
+        # nomear so um faria o clique no outro grau ser barrado.
+        seletores_clicaveis=CANDIDATOS_DOS_AUTOS,
     ))
     guarda.pode_executar(Acao.CLICAR, BOTAO_VISUALIZAR_AUTOS, url=pagina.url)
 

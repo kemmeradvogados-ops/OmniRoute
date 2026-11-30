@@ -1508,10 +1508,24 @@ def test_cada_alvo_entra_na_permissao_por_si(tmp_path):
     liberados = set()
     for perm in guarda.permissoes:
         liberados.update(perm.seletores_clicaveis)
-    permitidos = {BOTAO_VISUALIZAR_AUTOS}
+    # A LISTA VEM DO CODIGO, e nao de uma copia escrita aqui.
+    #
+    # Em 30/11/2026 o botao dos autos virou uma lista de candidatos, porque a
+    # medicao mostrou que o segundo grau usa outro identificador. Uma copia
+    # a mao divergiria no dia seguinte, e esta semana cobrou isso cinco vezes.
+    from justica_mcp.esaj import CANDIDATOS_DOS_AUTOS
+
+    permitidos = set(CANDIDATOS_DOS_AUTOS)
     for grupo in (MARCAR_TODAS, BAIXAR_PDF, ARQUIVO_UNICO, CONFIRMAR_DOWNLOAD):
         permitidos.update(grupo)
     assert liberados <= permitidos
+
+    # E A LISTA CONTINUA ESTREITA. Ler do codigo nao pode virar cheque em
+    # branco: se alguem acrescentar um alvo novo la, esta conta muda e o
+    # teste obriga a olhar. Os numeros sao dos grupos acima mais os
+    # candidatos do botao dos autos.
+    assert len(permitidos) <= 12, sorted(permitidos)
+    assert not any("*" in alvo for alvo in permitidos), sorted(permitidos)
 
 
 def test_o_botao_de_ciencia_continua_barrado_durante_a_copia(tmp_path):

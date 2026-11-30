@@ -218,3 +218,107 @@ def test_fechar_e_expandir_nunca_sao_clicados():
     fonte = inspect.getsource(escolher_no_modal)
     for proibido in NUNCA_CLICAR_NO_MODAL:
         assert proibido not in fonte, f"{proibido} entrou no caminho da escolha"
+
+
+# ====================================== o botao dos autos muda de grau para grau
+#
+# Medido em 30/11/2026, na pagina publica de SEGUNDO GRAU do processo de
+# referencia: o botao "Visualizar autos" e `#pbVisualizarAutos`, e
+# `#linkPasta`, que o codigo procurava, NAO EXISTE ali.
+#
+# O codigo conhecia so `#linkPasta`, visto no primeiro grau em setembro.
+# Procurar um identificador que a tela nao tem explica, sem nenhuma suposicao
+# adicional, por que a Pasta Digital nunca foi alcancada no segundo grau.
+#
+# A correcao e a mesma que o projeto ja usa para a barra da Pasta Digital
+# desde 22/09/2026: lista de candidatos, com o identificador primeiro e o
+# texto como rede.
+
+def test_os_dois_identificadores_do_botao_dos_autos_sao_conhecidos():
+    from justica_mcp.esaj import CANDIDATOS_DOS_AUTOS
+
+    assert "#linkPasta" in CANDIDATOS_DOS_AUTOS, "sumiu o do primeiro grau"
+    assert "#pbVisualizarAutos" in CANDIDATOS_DOS_AUTOS, (
+        "falta o do segundo grau, medido em 30/11/2026")
+
+
+def test_o_identificador_vem_antes_do_texto():
+    """O declarado tem precedencia; o texto e rede para o caso de o portal
+    trocar os identificadores. Mesmo arranjo que resolveu a palavra 'Mais'."""
+    from justica_mcp.esaj import CANDIDATOS_DOS_AUTOS
+
+    primeiro_texto = next(
+        (i for i, c in enumerate(CANDIDATOS_DOS_AUTOS) if "text=" in c), None)
+    ultimo_id = max(i for i, c in enumerate(CANDIDATOS_DOS_AUTOS)
+                    if c.startswith("#"))
+    if primeiro_texto is not None:
+        assert ultimo_id < primeiro_texto, CANDIDATOS_DOS_AUTOS
+
+
+def test_o_botao_antigo_continua_valendo_sozinho():
+    """Quem ja usa `BOTAO_VISUALIZAR_AUTOS` nao pode quebrar: o download do
+    e-SAJ foi provado em campo em 23/10/2026 com ele."""
+    from justica_mcp.esaj import BOTAO_VISUALIZAR_AUTOS, CANDIDATOS_DOS_AUTOS
+
+    assert BOTAO_VISUALIZAR_AUTOS in CANDIDATOS_DOS_AUTOS
+
+
+from conftest import navegador_de_teste
+
+semNavegador = pytest.mark.skipif(
+    navegador_de_teste() is None, reason="sem Chromium instalado")
+
+
+@semNavegador
+def test_o_botao_do_segundo_grau_e_encontrado_de_verdade():
+    """A constante so vale se alguem a usar, e a busca passa por
+    `elemento_visivel`, que pergunta ao navegador se o elemento esta na tela.
+
+    Por isso NAVEGADOR DE VERDADE, e nao duble: a primeira versao deste teste
+    usou um duble fino, que nao respondia o que `elemento_visivel` pergunta, e
+    falhou sem dizer nada sobre o codigo.
+    """
+    from playwright.sync_api import sync_playwright
+
+    from justica_mcp.esaj import achar_o_botao_dos_autos
+
+    with sync_playwright() as p:
+        nav = p.chromium.launch(executable_path=navegador_de_teste())
+        pagina = nav.new_page()
+        # So o botao do SEGUNDO grau. `#linkPasta` nao existe nesta tela,
+        # exatamente como na pagina publica medida em 30/11/2026.
+        pagina.set_content(
+            '<!doctype html><title>2o grau</title>'
+            '<a id="pbVisualizarAutos" href="#">Visualizar autos</a>')
+        achado = achar_o_botao_dos_autos(pagina)
+        nav.close()
+    assert achado is not None, (
+        "a busca nao acha o botao do segundo grau")
+
+
+@semNavegador
+def test_pagina_sem_nenhum_dos_candidatos_devolve_nada():
+    from playwright.sync_api import sync_playwright
+
+    from justica_mcp.esaj import achar_o_botao_dos_autos
+
+    with sync_playwright() as p:
+        nav = p.chromium.launch(executable_path=navegador_de_teste())
+        pagina = nav.new_page()
+        pagina.set_content(
+            '<!doctype html><title>sem autos</title><p>nada aqui</p>')
+        achado = achar_o_botao_dos_autos(pagina)
+        nav.close()
+    assert achado is None
+
+
+def test_quem_abre_a_pasta_usa_a_busca_por_candidatos():
+    """Sem isto, a lista seria uma constante que ninguem le, e o segundo
+    grau continuaria sem achar o botao."""
+    import inspect
+
+    from justica_mcp import esaj
+
+    fonte = inspect.getsource(esaj.copiar_autos_pelo_visualizador)
+    assert "achar_o_botao_dos_autos(" in fonte, (
+        "a abertura dos autos ainda procura um identificador so")
