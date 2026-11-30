@@ -2446,6 +2446,41 @@ def completar_seletores(args) -> None:
             setattr(args, nome, valor)
 
 
+
+def _consulta_publica_do_portal_de_servicos(pagina, guarda, numero, url,
+                                            segundos) -> int:
+    """A consulta publica do Portal de Servicos do Rio de Janeiro.
+
+    Separada em funcao propria, como as consultas autenticadas ja sao: a
+    consulta virou uma funcao aninhada de novecentas e noventa e sete linhas
+    uma vez, e foi partida em uma por portal justamente para nao repetir.
+
+    O CONTEUDO NAO VAI PARA A TELA DO TERMINAL. Saida de terminal e colada em
+    conversa, e o que esta ficha traz, partes, advogados, assunto e
+    movimentacao, e dado de processo. O relato diz a FORMA e o endereco; o
+    teor sai pela ferramenta do conector, para quem pediu.
+    """
+    from .dcp import ConsultaIndisponivel
+    from .dcp import buscar_publico as buscar_publico_dcp
+
+    try:
+        final = buscar_publico_dcp(pagina, guarda, numero, url, segundos)
+    except ConsultaIndisponivel as exc:
+        print(f"  [PAROU] {exc}", file=sys.stderr)
+        return 1
+
+    print(f"  Endereco: {endereco_sem_dado(final, 110)}")
+    print("  A ficha abriu, e o numero nela confere com o pedido.")
+    try:
+        texto = pagina.inner_text("body") or ""
+    except Exception:
+        texto = ""
+    print(f"  Caracteres na ficha: {len(texto)}")
+    print("  O TEOR nao e impresso aqui, de proposito: esta saida e colada em")
+    print("  conversa, e a ficha traz partes, advogados e movimentacao.")
+    print("  Use a ferramenta do conector para receber o conteudo.")
+    return 0
+
 def consulta_publica(tribunal: str, sistema: str, numero_processo: str, url: str,
                      *, oculto: bool = False, segundos: int = 30) -> int:
     """Consulta o processo na tela publica do portal, SEM autenticar.
@@ -2465,9 +2500,16 @@ def consulta_publica(tribunal: str, sistema: str, numero_processo: str, url: str
     from .core.cnj import NumeroCNJInvalido, parse_numero
     from .pje import ConsultaPJeIndisponivel, buscar_publico, linhas_do_resultado
 
-    if (sistema or "").lower().strip() != "pje":
-        print(f"  [NAO IMPLEMENTADO] Consulta publica escrita so para o PJe, "
-              f"nao para {sistema!r}.", file=sys.stderr)
+    # Um adaptador por portal, como no resto do projeto. O Portal de Servicos
+    # entrou em 30/11/2026: ate entao toda consulta nele gastava uma
+    # autenticacao da conta do escritorio, mesmo quando a tela publica
+    # bastava, e ele e o portal MAIS usado pela banca.
+    SISTEMAS_COM_CONSULTA_PUBLICA = ("pje", "dcp")
+    escolhido = (sistema or "").lower().strip()
+    if escolhido not in SISTEMAS_COM_CONSULTA_PUBLICA:
+        print(f"  [NAO IMPLEMENTADO] Consulta publica escrita para "
+              f"{', '.join(SISTEMAS_COM_CONSULTA_PUBLICA)}, nao para "
+              f"{sistema!r}.", file=sys.stderr)
         return 1
     try:
         numero = parse_numero(numero_processo)
@@ -2492,6 +2534,9 @@ def consulta_publica(tribunal: str, sistema: str, numero_processo: str, url: str
                 print("\n" + NAVEGADOR_AUSENTE, file=sys.stderr)
                 return 2
             raise
+        if escolhido == "dcp":
+            return _consulta_publica_do_portal_de_servicos(
+                pagina, guarda, numero, url, segundos)
         try:
             try:
                 final = buscar_publico(pagina, guarda, numero, url, segundos)
@@ -4983,6 +5028,50 @@ def sem_dado_de_processo(texto: str) -> str:
     limpo = _DATA.sub("<data>", limpo)
     limpo = _SEQUENCIA_LONGA.sub("<numero>", limpo)
     return limpo
+
+
+
+def abrir_a_tela(pagina, destino: str, segundos: int, *, erro,
+                 ja_autenticou: bool = False) -> None:
+    """Abre uma tela de portal e, se ele demorar, DIZ ISSO.
+
+    Nasceu em `pje.py` em 29/11/2026, quando a consulta publica do Tribunal
+    de Justica do Rio de Janeiro estourou o teto de 30 segundos e o comando
+    terminou com trinta linhas de rastreamento do Playwright. Medido do lado
+    de fora: a pagina final levava 55 segundos. O portal e lento; o teto e
+    que era curto.
+
+    Mudou para ca em 30/11/2026, quando a consulta publica do Portal de
+    Servicos passou a precisar da mesma cortesia. Copiar o trecho criaria o
+    quarto caso de informacao duplicada da semana, e duplicata nao fica
+    igual: fica divergente.
+
+    `erro` e a recusa que cada portal levanta, porque quem chama trata a sua
+    propria. DUAS COISAS QUE A FRASE NUNCA PODE CONFUNDIR: demora do portal
+    nao e ausencia do processo, e depois de autenticar a tentativa da conta
+    do escritorio JA FOI PAGA, entao repetir custa outra.
+    """
+    try:
+        from playwright.sync_api import TimeoutError as _TempoEsgotado
+    except ImportError:  # pragma: no cover - sem navegador nao se chega aqui
+        _TempoEsgotado = ()
+    try:
+        pagina.goto(destino, timeout=segundos * 1000,
+                    wait_until="domcontentloaded")
+    except _TempoEsgotado:
+        custo = (
+            "A tentativa de autenticacao JA FOI CONSUMIDA: repetir gasta "
+            "outra. "
+            if ja_autenticou else
+            "Nada foi pesquisado, e isto nao custou tentativa nenhuma. "
+        )
+        raise erro(
+            f"A tela do portal nao respondeu em {segundos} segundos. "
+            f"{custo}"
+            "O portal esta lento, nao ausente: isto NAO diz que o processo "
+            "nao existe. Repita dando mais tempo, com --segundos 120, e se "
+            "insistir, tente mais tarde."
+        ) from None
 
 
 def endereco_sem_dado(url: str, teto: int = 100) -> str:

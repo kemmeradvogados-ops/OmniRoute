@@ -8041,3 +8041,232 @@ def reencontrar_o_portal(pagina: Any, segundos: int = 15) -> Any:
     """
     achada = achar_aba_do_portal(pagina, segundos)
     return trazer_para_a_frente(achada if achada is not None else pagina)
+
+
+# ==========================================================================
+# CONSULTA PUBLICA, SEM LOGIN
+#
+# Ate 30/11/2026 a consulta publica existia so para o PJe, e o Portal de
+# Servicos, que e o MAIS usado pela banca, nao tinha nenhuma: toda consulta
+# nele gastava uma autenticacao da conta do escritorio, mesmo quando a tela
+# publica bastava.
+#
+# TUDO ABAIXO SAIU DE MEDICAO em 30/11/2026, com navegador de verdade contra
+# o portal de verdade, sem login e sem gastar tentativa:
+#
+#   - sem sessao, o portal manda o visitante para a pagina publica, que e o
+#     que o comentario de `buscar` ja dizia ter conferido em campo;
+#   - la o formulario vive em `form#form.form-consulta`, com
+#     `div#numeracaoUnica` visivel e `div#numeracaoAntiga` oculto;
+#   - MAS ele nao precisa ser preenchido. Enviado, leva a
+#     `/consultaprocessual/#/conspublica?numProcessoCNJ=<numero>`, e esse
+#     endereco responde SOZINHO, por navegacao direta;
+#   - resolvido, o portal redireciona para `#/consultapublicap?tipoProcesso=
+#     <1|2>&codigoProcesso=<codigo interno do portal>`.
+#
+# Buscar pelo endereco, e nao pelo clique, e o padrao do projeto desde a Fase
+# 2. Aqui ele vale duplamente: a tela publica tem oito modos de busca, e
+# preencher o formulario errado traria a resposta de outra pergunta.
+#
+# UM ERRO DA PROPRIA MEDICAO, REGISTRADO PARA NAO SE REPETIR. Para nao usar
+# processo de cliente ao medir, construi um numero calculando o digito
+# verificador. Ele caiu num processo REAL de terceiros, com dado de saude.
+# Digito valido nao quer dizer inventado: quer dizer so que o numero pode
+# estar atribuido. Consulta publica nunca se usa para varredura, e medicao se
+# faz com processo que a banca forneceu.
+
+SUFIXO_DA_CONSULTA_PUBLICA = "/consultaprocessual/#/conspublica"
+
+# Como o portal chama a ficha ja resolvida. E outra rota, e nao a mesma com
+# parametro: ficar na rota de busca significa que o numero NAO resolveu.
+ROTA_DA_FICHA = "#/consultapublicap"
+
+# `#selOrigem`, medido: 1 e Juizado e primeira instancia, 2 e o Tribunal de
+# Justica, segunda instancia. Ha ainda 5, Precatorios Judiciais, e 7,
+# Conselho da Magistratura, que o numero sozinho nao distingue e por isso
+# nao sao escolhidos automaticamente.
+ORIGEM_PRIMEIRO_GRAU = "1"
+ORIGEM_SEGUNDO_GRAU = "2"
+
+# O recado que o portal escreve quando o digito verificador nao fecha. NAO e
+# "nao encontrado", e a diferenca importa: lido como ausencia, o advogado
+# para de procurar um processo que existe.
+MARCAS_DE_RECADO = (
+    "Número do processo inválido",
+    "Numero do processo invalido",
+    "Nenhum registro encontrado",
+    "Não foram encontrados",
+    "Nao foram encontrados",
+)
+
+_FORMA_DO_NUMERO = re.compile(r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}")
+
+
+def origem_da_tela_publica(numero: Any) -> str:
+    """Qual origem a tela publica usaria para este numero.
+
+    O grau ja esta no proprio numero, entao nao se pergunta ao advogado o que
+    o numero ja diz.
+    """
+    return ORIGEM_SEGUNDO_GRAU if int(numero.grau) == 2 else ORIGEM_PRIMEIRO_GRAU
+
+
+def endereco_da_consulta_publica(url_de_login: str, numero: Any) -> str:
+    """O endereco da ficha publica, derivado do servidor configurado.
+
+    Endereco fixo aqui apontaria para um servidor para sempre; o do portal
+    vem do `.env`, como todo o resto do projeto.
+    """
+    conferir_tribunal(numero)
+    partes = (url_de_login or "").split("://", 1)
+    if len(partes) != 2 or not partes[1]:
+        raise ConsultaIndisponivel(
+            "Sem endereco do portal configurado, nao da para achar a consulta "
+            "publica.")
+    esquema, resto = partes
+    servidor = resto.split("/", 1)[0]
+    if not servidor:
+        raise ConsultaIndisponivel(
+            "O endereco do portal nao tem servidor; nao da para achar a "
+            "consulta publica.")
+    return (f"{esquema}://{servidor}{SUFIXO_DA_CONSULTA_PUBLICA}"
+            f"?numProcessoCNJ={numero.formatado}")
+
+
+def ficha_resolvida(endereco: str) -> bool:
+    """O portal saiu da busca e chegou na ficha?
+
+    Medido: quando o numero nao resolve, ele NAO redireciona, fica na propria
+    tela de busca. Tratar isso como ficha devolveria a tela de pesquisa como
+    se fosse o processo.
+    """
+    return ROTA_DA_FICHA in (endereco or "")
+
+
+def recado_da_tela_publica(texto: str) -> str:
+    """O que o portal escreveu na tela, quando escreveu algo.
+
+    Devolve vazio quando nao ha recado: tela sem recado nao ganha recado
+    inventado, porque o relato e o que o advogado le para decidir.
+    """
+    corpo = texto or ""
+    for marca in MARCAS_DE_RECADO:
+        posicao = corpo.find(marca)
+        if posicao >= 0:
+            return " ".join(corpo[posicao:posicao + 160].split())
+    return ""
+
+
+def conferir_a_ficha(texto: str, numero: Any) -> None:
+    """A ficha que voltou e a do processo pedido?
+
+    A GUARDA QUE MAIS IMPORTA DESTE CAMINHO. O portal resolve o numero para
+    um codigo interno proprio e redireciona para ele. Ler sem conferir
+    entregaria o processo errado ao advogado com a cara do certo, e ninguem
+    teria como perceber.
+
+    Ausencia do numero na tela tambem recusa: nao achar o numero nao e prova
+    de que a ficha e a certa.
+    """
+    achados = set(_FORMA_DO_NUMERO.findall(texto or ""))
+    if numero.formatado in achados:
+        return
+    if not achados:
+        raise ConsultaIndisponivel(
+            f"A tela nao mostra numero de processo nenhum, entao nao da para "
+            f"afirmar que ela e a ficha de {numero.formatado}. Nada foi lido.")
+    raise ConsultaIndisponivel(
+        f"A ficha que o portal abriu nao e a de {numero.formatado}: a tela "
+        f"mostra {', '.join(sorted(achados))}. Nada foi lido.")
+
+
+def abrir_a_tela_publica(pagina: Any, destino: str, segundos: int) -> None:
+    """Abre uma tela publica do Portal de Servicos, com a cortesia comum.
+
+    O corpo mora em `portal.abrir_a_tela`, compartilhado com o PJe desde
+    30/11/2026. Aqui fica so qual recusa levantar, que e a unica parte que e
+    deste portal. Nunca passa `ja_autenticou`: este caminho e publico por
+    definicao, e dizer que gastou tentativa seria mentira.
+    """
+    from .portal import abrir_a_tela
+
+    abrir_a_tela(pagina, destino, segundos, erro=ConsultaIndisponivel)
+
+
+# A aplicacao da consulta publica monta por script e ainda resolve o numero
+# contra o servidor antes de redirecionar. Medido em 30/11/2026: a ficha
+# apareceu entre 12 e 20 segundos. Olhar uma vez so, logo apos chegar, cai no
+# vazio, que e a licao que `esperar_elemento` carrega desde 06/10/2026.
+ESPERA_DA_FICHA_PUBLICA = 30
+INTERVALO_DA_FICHA_PUBLICA = 1.0
+
+
+def esperar_a_ficha(pagina: Any, segundos: int = ESPERA_DA_FICHA_PUBLICA) -> bool:
+    """Espera o portal redirecionar para a ficha. Devolve se chegou.
+
+    Para cedo nos dois casos que importam: chegou na ficha, ou a tela ja
+    escreveu um recado. Sem a segunda saida, um numero invalido faria esperar
+    os trinta segundos inteiros para so entao ler o que a tela dizia desde o
+    comeco.
+    """
+    import time
+
+    limite = time.monotonic() + segundos
+    while time.monotonic() < limite:
+        if ficha_resolvida(getattr(pagina, "url", "") or ""):
+            return True
+        try:
+            if recado_da_tela_publica(pagina.inner_text("body")):
+                return False
+        except Exception:
+            pass
+        time.sleep(INTERVALO_DA_FICHA_PUBLICA)
+    return ficha_resolvida(getattr(pagina, "url", "") or "")
+
+
+def buscar_publico(pagina: Any, guarda: Any, numero: Any, url_de_login: str,
+                   segundos: int = 45) -> str:
+    """Abre a ficha publica do processo. Somente leitura, sem login.
+
+    Nao preenche formulario e nao clica: o endereco responde sozinho, o que
+    foi medido em 30/11/2026 e e o padrao do projeto desde a Fase 2. Aqui
+    isso vale duplamente, porque a tela publica tem oito modos de busca e
+    preencher o errado traria a resposta de outra pergunta.
+
+    Devolve o endereco em que parou. Nao abre o visualizador, nao baixa nada
+    e nao encosta em expediente.
+    """
+    from .core.guarda_navegacao import Acao, Permissao
+    from .portal import _assentar, permissao_efemera
+
+    destino = endereco_da_consulta_publica(url_de_login, numero)
+    guarda.permissoes.append(Permissao(
+        padrao_url=permissao_efemera(destino).padrao_url,
+        descricao="consulta publica do Portal de Servicos, somente leitura",
+        conferido_em="execucao atual",
+    ))
+    guarda.pode_executar(Acao.NAVEGAR, destino, url=destino)
+    abrir_a_tela_publica(pagina, destino, segundos)
+    _assentar(pagina, segundos)
+
+    if not esperar_a_ficha(pagina, segundos):
+        texto = ""
+        try:
+            texto = pagina.inner_text("body")
+        except Exception:
+            pass
+        recado = recado_da_tela_publica(texto)
+        if recado:
+            raise ConsultaIndisponivel(
+                f"O portal respondeu: {recado} Isto e o que a TELA disse, e "
+                "nao conclusao minha.")
+        raise ConsultaIndisponivel(
+            f"O portal nao abriu a ficha de {numero.formatado} em {segundos} "
+            "segundos e nao escreveu recado nenhum. Ausencia de resposta NAO "
+            "prova que o processo nao existe.")
+
+    # A ficha chegou. Conferir que e a do processo PEDIDO vem antes de ler
+    # qualquer coisa dela: o portal resolve o numero para um codigo interno
+    # proprio, e uma ficha trocada teria a cara da certa.
+    conferir_a_ficha(pagina.inner_text("body"), numero)
+    return getattr(pagina, "url", "") or destino

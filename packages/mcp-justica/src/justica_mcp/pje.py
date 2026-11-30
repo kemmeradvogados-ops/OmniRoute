@@ -91,49 +91,16 @@ def conferir_redirecionamento(partida: str, chegada: str,
 
 def abrir_a_tela(pagina: Any, destino: str, segundos: int, *,
                  ja_autenticou: bool = False) -> None:
-    """Abre uma tela do PJe e, se o portal demorar, DIZ ISSO.
+    """Abre uma tela do PJe, com a cortesia comum a todos os portais.
 
-    Em 29/11/2026, em campo, a tela publica do Tribunal de Justica do Rio de
-    Janeiro estourou o teto de 30 segundos e o comando terminou com trinta
-    linhas de rastreamento do Playwright. Medido do lado de fora na
-    sequencia: a pagina final levou 55 segundos para responder. Nao era
-    endereco errado, nao era configuracao, nao era defeito de codigo. O
-    portal e lento.
-
-    O defeito era a MENSAGEM. Quem le `Page.goto: Timeout 30000ms exceeded`
-    nao tem como deduzir que a resposta e dar mais tempo, e e justamente quem
-    usa a ferramenta sem ler codigo que precisa dessa frase.
-
-    DUAS COISAS QUE A FRASE NUNCA PODE CONFUNDIR. Demora do portal nao e
-    ausencia do processo: lidas como ausencia, o advogado para de procurar.
-    E depois de autenticar, a tentativa da conta do escritorio JA FOI PAGA,
-    entao quem repetir sem saber disso gasta outra, e e assim que a conta se
-    bloqueia.
-
-    Um ajudante so, chamado pelas duas buscas. Dois trechos iguais nao ficam
-    iguais: ficam divergentes.
+    O corpo mora em `portal.abrir_a_tela` desde 30/11/2026, quando o Portal
+    de Servicos passou a precisar do mesmo tratamento. Aqui fica so qual
+    recusa levantar, que e a unica parte que e do PJe.
     """
-    try:
-        from playwright.sync_api import TimeoutError as _TempoEsgotado
-    except ImportError:  # pragma: no cover - sem navegador nao se chega aqui
-        _TempoEsgotado = ()
-    try:
-        pagina.goto(destino, timeout=segundos * 1000,
-                    wait_until="domcontentloaded")
-    except _TempoEsgotado:
-        custo = (
-            "A tentativa de autenticacao JA FOI CONSUMIDA: repetir gasta "
-            "outra. "
-            if ja_autenticou else
-            "Nada foi pesquisado, e isto nao custou tentativa nenhuma. "
-        )
-        raise ConsultaPJeIndisponivel(
-            f"A tela do portal nao respondeu em {segundos} segundos. "
-            f"{custo}"
-            "O portal esta lento, nao ausente: isto NAO diz que o processo "
-            "nao existe. Repita dando mais tempo, com --segundos 120, e se "
-            "insistir, tente mais tarde."
-        ) from None
+    from .portal import abrir_a_tela as _comum
+
+    _comum(pagina, destino, segundos, erro=ConsultaPJeIndisponivel,
+           ja_autenticou=ja_autenticou)
 
 
 def buscar_publico(pagina: Any, guarda: Any, numero: Any, url_de_login: str,
