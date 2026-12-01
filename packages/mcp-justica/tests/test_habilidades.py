@@ -269,3 +269,11 @@ def test_a_habilidade_do_eproc_separa_o_cadastro_de_cada_tribunal_e_cita_o_relog
     assert "Cada tribunal com eproc tem o seu cadastro" in texto
     assert "não é motivo para tentar ali o login da 2ª Região" in texto
     assert "e não regravar a semente" in texto
+
+
+def test_a_habilidade_do_eproc_alerta_contra_apagar_as_contas_dos_outros_tribunais():
+    """Parte 2 da pesquisa (01/12/2026): o video oficial do Tocantins manda
+    excluir do aplicativo "todas as contas do eproc"."""
+    texto = (PASTA / "acesso-eproc" / "SKILL.md").read_text(encoding="utf-8")
+    assert "a semente do cofre deixa de valer" in texto
+    assert "são outras contas e não devem ser apagadas" in texto

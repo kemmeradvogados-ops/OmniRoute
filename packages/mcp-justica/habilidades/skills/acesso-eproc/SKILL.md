@@ -33,6 +33,8 @@ O código é do advogado. Nunca digite, adivinhe ou reaproveite código de auten
 
 **Cada tribunal com eproc tem o seu cadastro.** No eproc do Tribunal de Justiça do Rio de Janeiro o login e o cadastro são distintos dos da 2ª Região; a Justiça Federal do Rio usa o mesmo acesso da 2ª Região. Confirmado pelo advogado em 1º de dezembro de 2026. Login recusado no Tribunal de Justiça do Rio não é motivo para tentar ali o login da 2ª Região.
 
+**Quando um tribunal reinicia a autenticação, a semente do cofre deixa de valer.** O eproc do Tocantins pediu a todos, em novembro de 2026, novo cadastro da autenticação e nova senha. A extensão não percebe isso antes de tentar, e a tentativa sairia gasta. Se o advogado contar que um tribunal fez isso, peça que ele regrave a senha e a semente daquele tribunal no cofre antes de qualquer uso. E se o tribunal mandar "excluir do aplicativo todas as contas do eproc", alerte: as entradas dos outros tribunais (2ª Região, Rio, São Paulo) são outras contas e não devem ser apagadas.
+
 **Código recusado costuma ser relógio.** Desde a versão 0.12.0, antes de digitar a senha, a extensão compara o relógio do computador com o do servidor do tribunal, e para sem gastar tentativa se a diferença chegar a 30 segundos. Se ela parar por isso, o remédio é acertar o horário do Windows, e não regravar a semente. Para separar semente errada de relógio errado sem abrir o portal: `.venv\Scripts\justica-credenciais testar --tribunal TJRJ --sistema eproc` (troque o tribunal conforme o caso).
 
 ## O que o tribunal publica

@@ -472,6 +472,77 @@ de São Paulo sem login.
   sistema.
 - **Indisponibilidade do Rio:** procurar "Paradas do Sistema".
 
+## 4-D. O que as partes 2 e 3 dos vídeos trouxeram
+
+Recebidas em 1º de dezembro de 2026. Parte 2: 60 vídeos dos tribunais de
+justiça dos estados, 47 de fonte oficial, 41 anteriores a 2025. Parte 3: 10
+vídeos dos tribunais regionais federais da 1ª, 3ª, 4ª, 5ª e 6ª Regiões, 4
+oficiais, 6 anteriores a 2025. A parte 1 é o lote 1 da seção 4-C. Nada daqui
+entra em habilidade antes de ser conferido na tela.
+
+O conferidor tinha um defeito que estas partes mostraram: dava como faltando o
+campo da verificação em duas etapas sempre que a resposta vinha sem
+dois-pontos, e acusou 95 dos 108 vídeos. Corrigido no mesmo dia, com teste.
+
+### Pesa no desenho
+
+1. **Abrir intimação nova inicia a contagem do prazo** (Projudi do Paraná,
+   aula da escola da seccional da Ordem, julho de 2026). Confirma a regra que a
+   extensão já segue pela lei nº. 11.419/2006, artigo 5º, § 3º: a ciência se dá
+   pela consulta ao teor da comunicação. O painel de intimações vai LISTAR, e
+   nunca abrir; a trava de navegação já barra ciência, abertura de expediente
+   e confirmação de recebimento.
+2. **Tribunal que reinicia a autenticação invalida a semente do cofre.** No
+   eproc do Tocantins, "com a volta do sistema", todos precisaram cadastrar de
+   novo a autenticação e trocar a senha (vídeo oficial, 3 de novembro de
+   2026). A extensão não tem como saber disso antes de tentar: o código sairia
+   da semente antiga e seria recusado. Quando um tribunal anunciar algo assim,
+   a semente e a senha precisam ser regravadas no cofre antes do próximo uso.
+3. **O mesmo vídeo manda excluir do aplicativo "todas as contas do eproc"**
+   antes de ler o novo código. Seguido ao pé da letra, apagaria as entradas da
+   2ª Região, do Rio e de São Paulo [Inferência: o vídeo provavelmente se
+   refere só às do Tocantins, mas diz "todas"]. A habilidade do eproc passou a
+   avisar.
+4. **Relógio**: a seccional do Paraná da Ordem (2021) atribui o "código
+   autenticador inválido" a data e hora erradas e manda usar o horário da rede.
+   Segunda fonte para a conferência do relógio da versão 0.12.0.
+5. **Entrar pelo gov.br não dispensa o código** no Processo Judicial Eletrônico
+   de Mato Grosso (vídeo oficial, outubro de 2025).
+6. **Senha nova do eproc do Tocantins**: 13 a 30 caracteres, com letra
+   maiúscula, número e caractere especial; e-mail de confirmação pessoal, não
+   institucional (vídeo oficial).
+
+### Situação dos sistemas, para o mapa
+
+- 3ª Região: Processo Judicial Eletrônico, inclusive nos juizados (vídeo
+  particular, março de 2025). O download dos autos tem filtros por tipo de
+  documento, intervalo de identificadores e período (vídeo oficial, tela de
+  2018).
+- 4ª Região: eproc; autenticação em dois fatores obrigatória desde 22 de abril
+  de 2024 [notícia, não vídeo]. Botão "Pedido de TED" na capa do processo, para
+  dados bancários de precatório e requisição de pequeno valor (vídeo oficial,
+  2022).
+- 5ª Região: passagem do Processo Judicial Eletrônico para a versão 2.x, com
+  processos novos só na 2.x desde 12 de julho de 2025 (vídeo particular sobre o
+  Ato nº. 423/2025) [Não verificado se a migração terminou].
+- 6ª Região: eproc (vídeo oficial, fevereiro de 2025).
+
+### Guias e painel, para os próximos itens
+
+Vídeos oficiais localizados: emissão do DAJE na Bahia (2023), guia de custas no
+Espírito Santo (2024), novo sistema de arrecadação integrado ao Processo
+Judicial Eletrônico em Mato Grosso (fevereiro de 2026); painel do advogado em
+Alagoas (e-SAJ, 2019), Espírito Santo (2024), Goiás (2018), Mato Grosso (2022)
+e Paraná (julho de 2026).
+
+### Medição pendente, da máquina do escritório
+
+O conferidor separou estes endereços públicos para medir, sem login: da parte
+1, Rio, São Paulo, 2ª Região, Justiça Federal do Rio e do Espírito Santo,
+Santa Catarina e Justiça Federal de Santa Catarina; da parte 2, Bahia,
+Distrito Federal, Espírito Santo e Sergipe; da parte 3, 3ª Região. Dois
+endereços ficaram de fora porque a própria pesquisa avisa que estão cortados.
+
 ## 5. Dá para montar habilidade dos outros tribunais agora?
 
 **Não, não com o padrão das quatro que existem.** O que elas afirmam foi lido
