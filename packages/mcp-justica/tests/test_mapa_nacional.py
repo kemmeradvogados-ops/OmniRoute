@@ -488,3 +488,48 @@ def test_o_comando_recusa_endereco_ruim_sem_abrir_nada(monkeypatch, capsys):
                        "tjto=https://esaj.tjsp.jus.br/cpopg/open.do"])
     assert codigo == 2, codigo
     assert "nada foi aberto" in capsys.readouterr().out.lower()
+
+
+# ======================================== resposta de erro nao e falta de resposta
+#
+# 01/12/2026, da maquina do escritorio: Espirito Santo e Sergipe sairam como
+# "nenhum endereco conhecido respondeu", e a pagina inicial dos dois dificilmente
+# estaria fora do ar ao mesmo tempo. A classificacao juntava 403 e silencio.
+
+ERRO_403 = {"status": 403, "titulo": "403 Forbidden", "campos": 0,
+            "corpo": "Forbidden"}
+TELA_SEM_SISTEMA = {"status": 200, "titulo": "Portal do Tribunal", "campos": 2,
+                    "corpo": "Bem-vindo"}
+
+
+def test_codigo_de_erro_nao_e_sem_resposta():
+    achado = mn.classificar("https://tjxx.jus.br", "403 Forbidden", 0, status=403)
+    assert achado["recusa"] == mn.RESPOSTA_DE_ERRO
+    assert achado["status"] == 403
+    assert mn.classificar("https://tjxx.jus.br", "", 0,
+                          status=None)["recusa"] == mn.SEM_RESPOSTA
+
+
+def test_varredura_guarda_o_que_cada_endereco_respondeu(monkeypatch):
+    silencio = {"status": None, "titulo": "", "campos": 0, "corpo": "",
+                "falha": "TimeoutError"}
+    achado, pedidos, _ = _varrer(monkeypatch, [ERRO_403, silencio])
+    assert achado["recusa"] == mn.RESPOSTA_DE_ERRO, achado
+    respostas = [r for _url, r in achado["tentativas"]]
+    assert respostas[:2] == ["403", "sem resposta (TimeoutError)"]
+    assert len(achado["tentativas"]) == len(pedidos)
+
+
+def test_tela_que_respondeu_vale_mais_que_o_erro_que_veio_depois(monkeypatch):
+    achado, _, _ = _varrer(monkeypatch, [TELA_SEM_SISTEMA, ERRO_403])
+    assert achado["recusa"] == mn.NAO_IDENTIFICADO, achado
+
+
+def test_relatorio_mostra_cada_tentativa():
+    linha = mn.linha_do_relatorio("tjes", {
+        "recusa": mn.RESPOSTA_DE_ERRO,
+        "tentativas": [("https://tjes.jus.br", "403"),
+                       ("https://pje.tjes.jus.br", "sem resposta (TimeoutError)")]})
+    assert "respondeu, mas com codigo de erro" in linha
+    assert "https://tjes.jus.br  ->  403" in linha
+    assert "sem resposta (TimeoutError)" in linha

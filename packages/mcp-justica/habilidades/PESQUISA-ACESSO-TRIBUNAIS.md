@@ -543,6 +543,15 @@ Santa Catarina e Justiça Federal de Santa Catarina; da parte 2, Bahia,
 Distrito Federal, Espírito Santo e Sergipe; da parte 3, 3ª Região. Dois
 endereços ficaram de fora porque a própria pesquisa avisa que estão cortados.
 
+Medido do escritório em 1º de dezembro de 2026, parte 2: a Bahia se
+identificou como eproc (o vídeo de 2023 mostrava o Processo Judicial
+Eletrônico, e por isso está desatualizado) e o Distrito Federal como Processo
+Judicial Eletrônico, pela tela de entrada da Plataforma Digital do Poder
+Judiciário. Espírito Santo e Sergipe não se identificaram. A varredura daquele
+dia ainda juntava "não respondeu" com "respondeu com erro"; a partir desta
+data ela separa os dois e mostra o que cada endereço respondeu, e esses dois
+tribunais precisam ser medidos de novo para se saber qual foi o caso.
+
 ## 5. Dá para montar habilidade dos outros tribunais agora?
 
 **Não, não com o padrão das quatro que existem.** O que elas afirmam foi lido

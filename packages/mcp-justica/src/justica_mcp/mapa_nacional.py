@@ -83,6 +83,11 @@ CAMPOS_DE_FORMULARIO = 3
 BLOQUEIO_DO_PORTAL = "bloqueio-do-portal"
 RECUSA_POR_PAIS = "recusa-por-pais"
 SEM_RESPOSTA = "sem-resposta"
+# Respondeu, mas com codigo de erro (403, 404, 500...). Separado de
+# SEM_RESPOSTA em 01/12/2026: o Espirito Santo e Sergipe sairam como "nenhum
+# endereco respondeu", e um servidor que recusa nao e um servidor calado.
+# Confundir os dois manda procurar portal fora do ar onde ha recusa.
+RESPOSTA_DE_ERRO = "resposta-de-erro"
 NAO_IDENTIFICADO = "nao-identificado"
 
 # As formas de bloqueio JA VISTAS, cada uma num tribunal real em 01/12/2026.
@@ -233,8 +238,10 @@ def classificar(url: str, titulo: str, campos: int, *,
         return {"recusa": RECUSA_POR_PAIS}
     if any(m in t or m in c for m in MARCAS_DE_BLOQUEIO):
         return {"recusa": BLOQUEIO_DO_PORTAL}
-    if status != 200:
+    if status is None:
         return {"recusa": SEM_RESPOSTA}
+    if status != 200:
+        return {"recusa": RESPOSTA_DE_ERRO, "status": status}
     sistema = sistema_do_endereco(url)
     if not sistema:
         return {"recusa": NAO_IDENTIFICADO}
@@ -256,9 +263,22 @@ def linha_do_relatorio(sigla: str, achado: dict) -> str:
         BLOQUEIO_DO_PORTAL: "o portal bloqueou a varredura; nao se insiste",
         RECUSA_POR_PAIS: "o servico recusa o pais desta maquina",
         SEM_RESPOSTA: "nenhum endereco conhecido respondeu",
+        RESPOSTA_DE_ERRO: "respondeu, mas com codigo de erro",
         NAO_IDENTIFICADO: "respondeu, mas a tela nao se identificou",
     }[recusa]
-    return f"  {sigla.upper():8s} [{recusa.upper()}] {explicacao}"
+    linhas = [f"  {sigla.upper():8s} [{recusa.upper()}] {explicacao}"]
+    # O que cada endereco respondeu. Sem isto, "nao identificado" e "sem
+    # resposta" nao dizem ONDE olhar, e a proxima medicao repete a mesma.
+    for url, resposta in achado.get("tentativas", ()):
+        linhas.append(f"           {url[:70]}  ->  {resposta}")
+    return "\n".join(linhas)
+
+
+def _resposta_de(lido: dict) -> str:
+    if lido.get("status") is not None:
+        return str(lido["status"])
+    falha = lido.get("falha")
+    return f"sem resposta ({falha})" if falha else "sem resposta"
 
 
 PAUSA_ENTRE_ABERTURAS = 2.5
@@ -296,20 +316,27 @@ def varrer_um_tribunal(pagina: Any, sigla: str, *, segundos: int = 25,
     01/12/2026.
     """
     ultima = {"recusa": SEM_RESPOSTA}
+    tentativas = []
     for i, url in enumerate(enderecos_do_tribunal(sigla, extras)):
         if i:
             dormir(pausa)
         lido = _medir_endereco(pagina, url, segundos)
+        tentativas.append((url, _resposta_de(lido)))
         achado = classificar(lido["final"], lido["titulo"], lido["campos"],
                              status=lido["status"], corpo=lido["corpo"])
         achado["url"] = lido["final"]
         if achado.get("firme"):
             return achado
         if achado.get("recusa") in (BLOQUEIO_DO_PORTAL, RECUSA_POR_PAIS):
+            achado["tentativas"] = tentativas
             return achado
-        if achado.get("recusa") != SEM_RESPOSTA:
+        # Quem respondeu algo vale mais que quem nao respondeu; entre os que
+        # responderam, a tela que nao se identificou vale mais que o erro.
+        if achado.get("recusa") == NAO_IDENTIFICADO or (
+                achado.get("recusa") == RESPOSTA_DE_ERRO
+                and ultima.get("recusa") == SEM_RESPOSTA):
             ultima = achado
-    return ultima
+    return {**ultima, "tentativas": tentativas}
 
 
 # Acima deste tamanho, a varredura pede confirmacao. O numero nao e redondo
