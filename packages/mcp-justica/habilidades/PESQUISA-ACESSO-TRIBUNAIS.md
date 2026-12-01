@@ -552,6 +552,50 @@ dia ainda juntava "não respondeu" com "respondeu com erro"; a partir desta
 data ela separa os dois e mostra o que cada endereço respondeu, e esses dois
 tribunais precisam ser medidos de novo para se saber qual foi o caso.
 
+## 4-E. O que a parte 4 dos vídeos trouxe: Justiça do Trabalho
+
+Recebida em 1º de dezembro de 2026: 9 vídeos, 7 de fonte oficial, 6 anteriores
+a 2025. Todos os tribunais regionais usam o mesmo Processo Judicial Eletrônico
+da Justiça do Trabalho. O conferidor não acusou falha de formato. Nada daqui
+entra em habilidade antes de ser conferido na tela.
+
+### Pesa no desenho
+
+1. **Peticionar com prazo aberto conta como cumprimento.** Na lista de
+   processos, o ícone da caneta leva direto ao peticionamento, e, havendo prazo
+   aberto, o sistema avisa que o prazo está sendo cumprido; os expedientes
+   pendentes também podem ser cumpridos em lote (aula da escola da seccional do
+   Paraná da Ordem, 9ª Região, julho de 2026). Para o protocolo: a extensão
+   prepara, o advogado confirma, e a confirmação precisa mostrar QUAL
+   expediente a petição vai cumprir.
+2. **O processo registra quem o acessou.** O menu do processo tem "acesso de
+   terceiros", que mostra quem consultou os autos (mesma aula). [Inferência]
+   Cada leitura feita pela extensão, inclusive em processo de terceiro numa
+   pesquisa de dossiê, pode ficar visível ali. Vale avisar o advogado antes de
+   consultar processo em que o escritório não atua.
+3. **Painel**: "acervo geral", agrupadores e "pendentes de manifestação" no
+   centro; menu lateral com "meu painel", "consulta de processos de
+   terceiros", pauta e solicitação de habilitação (vídeo oficial da 6ª Região,
+   2021; a aula de 2026 mostra a mesma organização geral). É o ponto de
+   partida do painel de intimações na Justiça do Trabalho.
+4. **Leitura dos autos**: "baixar processo completo", "baixar documentos
+   filtrados" e a opção de extrair o texto do PDF ao lado do documento aberto
+   (aula de 2026).
+5. **Limites de arquivo**: documento de até 3 megabytes na versão 2.6 (vídeo
+   oficial do Tribunal Superior do Trabalho, 2021) [Não verificado se mudou];
+   áudio e vídeo até 200 megabytes, MP3 ou MP4, um arquivo por vez (vídeo
+   oficial da 2ª Região, 2023); na 12ª Região, em 2021, mídia ia por programa
+   instalado, o Processo Judicial Eletrônico Mídias.
+6. **Entrada na 1ª Região** pela Plataforma Digital do Poder Judiciário, com
+   três formas: login e senha, gov.br e certificado (vídeo particular, abril de
+   2025, anterior à exigência do código de aplicativo em novembro de 2025).
+   Bate com o cofre do escritório, que guarda semente para "TRT1 / pje".
+7. **Certidões** trabalhistas e certidão do advogado em "consulta", "emitir
+   certidão"; a do advogado só para o próprio usuário (6ª Região, 2021).
+8. **Assinatura em lote** de petições, pelo ícone de cadeado (17ª Região,
+   2022). A extensão não assina em lote: cada protocolo é confirmado e
+   assinado um a um pelo advogado.
+
 ## 5. Dá para montar habilidade dos outros tribunais agora?
 
 **Não, não com o padrão das quatro que existem.** O que elas afirmam foi lido
