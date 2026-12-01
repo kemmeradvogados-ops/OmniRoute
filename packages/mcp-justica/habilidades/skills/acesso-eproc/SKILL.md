@@ -51,6 +51,16 @@ Prefira os dois juntos sempre que souber o evento: **os rótulos se repetem entr
 
 Abra o processo pela pesquisa rápida do próprio portal. Endereço montado à mão, sem a assinatura do sistema, é recusado com "Link sem assinatura" e **derruba a sessão do advogado**, obrigando a nova autenticação.
 
+## A verificação humana, e o que se faz com ela
+
+A tela pública do eproc traz a verificação humana da Cloudflare, aquela caixa de "confirme que é humano". Duas coisas sobre ela, e as duas importam para o advogado.
+
+**A resposta é de uma pessoa, e fica guardada.** Quem marca a caixa é o advogado, uma vez. A extensão guarda o perfil do navegador, então a liberação dada por ele não é jogada fora quando o programa fecha, exatamente como em qualquer navegador comum. Por isso, quando a verificação reaparecer, a primeira pergunta não é "a extensão quebrou", é "o perfil está sendo guardado". O comando de diagnóstico da extensão responde isso: ele diz se o perfil é persistente ou se a variável de ambiente que o torna descartável está ligada. Se a caixa volta a toda execução, quase sempre é essa variável ligada, ou a pasta de estado apontando para lugar que não sobrevive ao reinício.
+
+**O que a extensão não faz, e não fará.** Nenhum código da extensão resolve, contorna ou disfarça a verificação humana. Isso é recusa deliberada da banca, e não limitação a vencer. Guardar o perfil não é contornar nada: a prova de que é humano continua sendo dada por uma pessoa; o que muda é que ela não precisa repeti-la a cada vez. Se algum dia o perfil guardado não bastar, o caminho é a pessoa marcar a caixa de novo naquela sessão, nunca escrever algo que marque por ela.
+
+Lembre também, para não gastar esforço à toa: a verificação humana fica na consulta pública do eproc. O acesso autenticado à íntegra dos autos, que é o trabalho de verdade da banca, não passa por ela.
+
 ## Uma tentativa por vez
 
 A credencial é única e a conta trava. Uma tentativa de autenticação por pedido, e nunca repetir uma chamada autenticada que falhou. No eproc isso pesa mais que nos outros portais, porque aqui não há caminho gratuito nenhum.

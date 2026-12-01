@@ -154,6 +154,35 @@ def pasta_do_navegador() -> "Path":
     return destino
 
 
+def situacao_do_perfil() -> dict:
+    """O estado do perfil persistente, como DADO, para o diagnostico e o teste.
+
+    Existe porque "guarde o perfil para nao repetir o desafio humano" so vale
+    se o perfil estiver, de fato, sendo guardado. Duas coisas estragam isso em
+    silencio, e as duas aparecem aqui:
+
+      - `JUSTICA_NAVEGADOR_EFEMERO` ligado joga o perfil fora a cada execucao,
+        e ai a pessoa remarca a caixa toda vez sem entender por que;
+      - a pasta de estado apontando para lugar que nao sobrevive ao reinicio
+        (um temporario) teria o mesmo efeito.
+
+    Nao resolve, contorna nem disfarca a verificacao: quem a responde continua
+    sendo uma pessoa, uma vez. Isto so confere se a resposta dela esta sendo
+    preservada, que e o comportamento normal de qualquer navegador.
+    """
+    pasta = pasta_do_navegador()
+    efemero = _perfil_efemero()
+    return {
+        "pasta": str(pasta),
+        "perfil": nome_do_perfil(),
+        "existe": pasta.exists(),
+        "efemero": efemero,
+        # Guarda a liberacao do desafio entre execucoes? So quando NAO e
+        # efemero. A existencia da pasta nao basta: efemero a recria vazia.
+        "preserva_liberacao": not efemero,
+    }
+
+
 def _perfil_efemero() -> bool:
     return os.environ.get(VARIAVEL_PERFIL_EFEMERO, "").strip().lower() in ("1", "true", "sim")
 

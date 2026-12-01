@@ -372,3 +372,49 @@ def test_o_faro_relata_sem_soltar_o_endereco_inteiro(capsys):
 def test_o_faro_diz_quando_nao_viu_nada(capsys):
     navegador.FarejadorDeArquivos(_ContextoFalso()).relatar()
     assert "nenhum" in capsys.readouterr().out.lower()
+
+
+# =================================================== o perfil persistente
+
+def test_situacao_do_perfil_diz_que_preserva_quando_nao_e_efemero(monkeypatch):
+    """A base do "guarde o perfil para nao repetir o desafio": sem a variavel
+    efemera, a liberacao e preservada entre execucoes."""
+    monkeypatch.delenv(navegador.VARIAVEL_PERFIL_EFEMERO, raising=False)
+    s = navegador.situacao_do_perfil()
+    assert s["efemero"] is False, s
+    assert s["preserva_liberacao"] is True, s
+    assert s["pasta"], s
+
+
+def test_situacao_do_perfil_acusa_o_efemero(monkeypatch):
+    """A GUARDA QUE IMPORTA.
+
+    `JUSTICA_NAVEGADOR_EFEMERO` ligado joga a liberacao do desafio fora a cada
+    execucao, e a pessoa remarca a caixa toda vez sem entender por que. A
+    situacao TEM de dizer que, nesse estado, a liberacao NAO e preservada,
+    mesmo que a pasta exista: e justamente o que o diagnostico avisa.
+    """
+    monkeypatch.setenv(navegador.VARIAVEL_PERFIL_EFEMERO, "1")
+    s = navegador.situacao_do_perfil()
+    assert s["efemero"] is True, s
+    assert s["preserva_liberacao"] is False, (
+        "o perfil efemero foi relatado como se guardasse a liberacao", s)
+
+
+def test_a_pasta_do_perfil_nao_e_temporaria():
+    """Perfil em pasta que some no reinicio teria o mesmo efeito do efemero.
+    A pasta de estado e a home do programa, que dura."""
+    pasta = navegador.situacao_do_perfil()["pasta"].lower()
+    assert "/tmp/" not in pasta and "\\temp\\" not in pasta, pasta
+
+
+def test_o_diagnostico_acusa_o_perfil_efemero(monkeypatch, capsys):
+    """Confere EXECUTANDO o diagnostico: com o efemero ligado, a linha do
+    perfil sai como falha e nomeia a variavel a desligar."""
+    from justica_mcp import diagnostico
+
+    monkeypatch.setenv(navegador.VARIAVEL_PERFIL_EFEMERO, "1")
+    diagnostico.checar_ambiente()
+    saida = capsys.readouterr().out.lower()
+    assert "perfil do navegador" in saida, saida
+    assert "efemero" in saida and navegador.VARIAVEL_PERFIL_EFEMERO.lower() in saida, saida

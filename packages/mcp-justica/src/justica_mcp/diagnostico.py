@@ -58,6 +58,9 @@ def mascarar(texto: Optional[str], detalhe: bool, limite: int = 90) -> str:
 # 1. Ambiente
 # --------------------------------------------------------------------------
 
+from .navegador import VARIAVEL_PERFIL_EFEMERO
+
+
 def checar_ambiente() -> None:
     titulo("1. AMBIENTE")
     lidas = carregar_env()
@@ -77,6 +80,25 @@ def checar_ambiente() -> None:
         "NAO definida. Obtenha em https://datajud-wiki.cnj.jus.br/api-publica/acesso/",
         bool(chave),
     )
+
+    # Perfil persistente: so faz sentido mandar guardar a liberacao do desafio
+    # humano se ela esta, de fato, sendo guardada.
+    try:
+        from .navegador import situacao_do_perfil
+
+        perfil = situacao_do_perfil()
+        if perfil["preserva_liberacao"]:
+            item("perfil do navegador",
+                 f"persistente em {perfil['pasta']} (guarda a liberacao do "
+                 "desafio humano entre execucoes)", True)
+        else:
+            item("perfil do navegador",
+                 f"EFEMERO: {VARIAVEL_PERFIL_EFEMERO} esta ligado, entao a "
+                 "liberacao do desafio e jogada fora a cada execucao e a caixa "
+                 "e remarcada toda vez. Desligue para guardar o perfil.", False)
+    except Exception as erro:
+        item("perfil do navegador", f"nao verificado ({type(erro).__name__})",
+             None)
 
 
 # --------------------------------------------------------------------------
