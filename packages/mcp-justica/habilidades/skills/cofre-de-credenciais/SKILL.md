@@ -1,6 +1,6 @@
 ---
 name: cofre-de-credenciais
-description: Cofre de credenciais da extensão Justiça (justica-credenciais): ver o que está guardado, gravar ou trocar login, senha e semente do autenticador, conferir a semente e remover. Use quando o advogado falar em senha do tribunal, credencial, cofre, "trocar a senha", "cadastrar o autenticador", "a extensão diz que falta credencial", ou quando um login for recusado por "usuário ou senha inválidos".
+description: Cofre de credenciais da extensão Justiça, pelo comando justica-credenciais. Serve para ver o que está guardado, gravar ou trocar login, senha e semente do autenticador, conferir a semente e remover. Use quando o advogado falar em senha do tribunal, credencial, cofre, "trocar a senha", "cadastrar o autenticador", "a extensão diz que falta credencial", ou quando um login for recusado por "usuário ou senha inválidos".
 ---
 
 # Cofre de credenciais

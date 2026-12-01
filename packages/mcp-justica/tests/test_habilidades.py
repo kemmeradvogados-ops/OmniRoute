@@ -496,3 +496,27 @@ def test_o_guia_rapido_lista_os_tribunais_que_a_extensao_conhece():
     for nome in ("Superior Tribunal de Justiça", "2ª Região", "1ª Região",
                  "Tribunal de Justiça do Rio de Janeiro", "Tribunal de Justiça de São Paulo"):
         assert nome in secao, nome
+
+
+@pytest.mark.parametrize("caminho", _habilidades(), ids=lambda c: c.parent.name)
+def test_o_cabecalho_e_yaml_valido(caminho):
+    """Visto em 01/12/2026, no Claude Code do escritorio: a descricao de
+    `cofre-de-credenciais` tinha "(justica-credenciais): ver", e dois-pontos
+    seguido de espaco no meio de um valor sem aspas e YAML invalido. O Claude
+    Code nao leu a descricao (custo fixo abaixo de 20 tokens, contra 70 a 130
+    das outras), e a habilidade deixaria de ser oferecida sozinha. O teste de
+    cabecalho de entao so procurava as palavras "name:" e "description:", e
+    passou. Este le o cabecalho de verdade."""
+    cabecalho = caminho.read_text(encoding="utf-8").split("---", 2)[1]
+    for linha in cabecalho.strip().splitlines():
+        chave, _, valor = linha.partition(": ")
+        assert ": " not in valor or valor[:1] in "\"'", (
+            f"{caminho.parent.name}: '{chave}' tem dois-pontos e espaco no meio do "
+            "valor sem aspas; o YAML quebra")
+    try:
+        import yaml
+    except ImportError:
+        return
+    dados = yaml.safe_load(cabecalho)
+    assert dados["name"] == caminho.parent.name
+    assert len(dados["description"]) > 100, caminho.parent.name
