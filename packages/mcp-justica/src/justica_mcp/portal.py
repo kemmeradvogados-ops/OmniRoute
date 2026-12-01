@@ -32,6 +32,7 @@ import httpx
 
 from .core.acesso import PortalNaoConfigurado, config_portal, portais_configurados
 from .core.cofre import Cofre, CredencialAusente, Identidade
+from .core import relogio
 from .core.config import carregar_env
 from .core.estado import Estado
 from .core.limite_tentativas import (
@@ -3225,6 +3226,32 @@ def esperar_sair_do_login(pagina, segundos: int = ESPERA_PARA_SAIR_DO_LOGIN) -> 
             _tempo.sleep(0.5)
 
 
+def _relogio_impede_o_codigo(pagina, identidade, estado, recuo: str = "  ") -> bool:
+    """Mede o relogio contra o servidor do tribunal antes de gerar o codigo.
+
+    Devolve True quando o desvio faria o portal recusar o codigo do cofre: ai o
+    chamador para, e nada foi digitado. Sem medida, devolve False e o caminho
+    segue como antes desta conferencia existir. Ver `core/relogio.py`.
+    """
+    conferencia = relogio.perguntar_ao_servidor(pagina)
+    if conferencia.situacao == "aviso":
+        print(f"{recuo}AVISO: {relogio.descrever(conferencia)}. Ainda da para seguir,")
+        print(f"{recuo}mas acerte o horario do Windows antes que a diferenca cresca.")
+    if not conferencia.impede:
+        return False
+    print(f"{recuo}[PARADO] {relogio.descrever(conferencia)}.")
+    print(f"{recuo}O codigo do autenticador sai do relogio DESTE computador, e com")
+    print(f"{recuo}essa diferenca o portal tende a recusa-lo. Nada foi digitado e")
+    print(f"{recuo}nenhuma tentativa foi gasta.")
+    for linha in relogio.ACERTAR_O_RELOGIO:
+        print(linha)
+    if estado is not None:
+        estado.registrar(acao="login_conferencia_do_relogio",
+                         tribunal=identidade.tribunal, sistema=identidade.sistema,
+                         resultado="relogio_fora_de_hora")
+    return True
+
+
 def autenticar(
     url: str,
     tribunal: str,
@@ -3478,6 +3505,14 @@ def autenticar(
                         )
                         guarda.permissoes.append(permissao)
                         url = pagina.url
+
+                # ---------- conferencia do relogio ----------
+                # Antes da senha, e nao antes do codigo: parar na etapa 2 ja
+                # teria mandado a senha. Aqui nada saiu ainda. So vale quando o
+                # codigo vem do cofre, que e calculado pelo relogio local.
+                if cofre.tem_semente(identidade) and _relogio_impede_o_codigo(
+                        pagina, identidade, estado):
+                    return 1
 
                 # ---------- etapa 1: credencial ----------
                 # O formulario de login pode nao existir ainda. Em portal que
@@ -5698,6 +5733,12 @@ def _responder_segundo_fator(pagina, guarda, identidade, segundos: int) -> bool:
         raise ConteudoInesperado(
             f"o portal pediu codigo para abrir os autos e nao ha semente para "
             f"{identidade.rotulo} no cofre. A consulta acima vale; so a copia parou.")
+
+    if _relogio_impede_o_codigo(pagina, identidade, None, recuo="    "):
+        raise ConteudoInesperado(
+            "o relogio deste computador esta fora de hora, e o codigo do cofre "
+            "seria recusado. O codigo NAO foi digitado. A consulta acima vale; "
+            "so a copia parou.")
 
     restante = cofre.segundos_restantes_do_codigo()
     if restante < 8:

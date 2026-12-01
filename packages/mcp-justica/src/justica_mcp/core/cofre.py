@@ -292,9 +292,11 @@ class Cofre:
     ) -> list[str]:
         """Outros pares que guardam EXATAMENTE a mesma semente.
 
-        Duas contas diferentes nunca tem a mesma semente: cada cadastro de
-        autenticador gera a sua. Semente repetida no cofre quer dizer que a de
-        um portal foi gravada no lugar da de outro, e o sintoma e cruel: o
+        Semente repetida tem duas leituras, e o programa nao sabe qual e:
+        portais que compartilham UM cadastro (o PJe do Rio e o do Tribunal
+        Regional do Trabalho da 1a Regiao, corrigido pelo advogado em
+        22/10/2026), ou a semente de um portal gravada no lugar da de outro.
+        Neste segundo caso o sintoma e cruel: o
         comando que confere a semente diz que ela bate com o aplicativo, porque
         ela bate mesmo, so que com a entrada do OUTRO tribunal. Quem compara
         aceita como certa, e o portal continua recusando.

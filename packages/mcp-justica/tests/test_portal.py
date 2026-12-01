@@ -10597,3 +10597,39 @@ def test_a_leitura_nao_aceita_o_termo_por_conta_propria():
     fonte = inspect.getsource(ler_peca_estruturada)
     assert "aceitar_termo=aceitar_termo" in fonte, (
         "o aceite precisa vir de quem chamou, e nao ser decidido aqui")
+
+
+class _TelaDeCodigoComRelogio(_TelaDeCodigo):
+    """A tela do acesso integra, respondendo a pergunta da hora."""
+
+    def __init__(self, presentes, local_ms):
+        super().__init__(presentes)
+        self.local_ms = local_ms
+
+    def evaluate(self, script):
+        return {"data": "Tue, 01 Dec 2026 17:02:13 GMT", "local": self.local_ms}
+
+
+_SERVIDOR_MS = 1796144533000  # 01/12/2026 17:02:13 UTC
+
+
+def test_relogio_fora_de_hora_para_antes_de_digitar_o_codigo(monkeypatch):
+    """Lote 1 da pesquisa de videos (01/12/2026): relogio errado gera codigo
+    recusado. No acesso integra a recusa gastaria tentativa."""
+    from justica_mcp import portal
+
+    monkeypatch.setattr(portal, "Cofre", lambda: _CofreFalso())
+    tela = _TelaDeCodigoComRelogio(["#otp", "#kc-login"], _SERVIDOR_MS + 120_000)
+    with pytest.raises(portal.ConteudoInesperado, match="relogio"):
+        portal._responder_segundo_fator(tela, _guarda_simples(), _Identidade(), 5)
+    assert tela.digitado == {}
+    assert tela.cliques == []
+
+
+def test_relogio_certo_deixa_o_codigo_seguir(monkeypatch):
+    from justica_mcp import portal
+
+    monkeypatch.setattr(portal, "Cofre", lambda: _CofreFalso())
+    tela = _TelaDeCodigoComRelogio(["#otp", "#kc-login"], _SERVIDOR_MS + 1_000)
+    assert portal._responder_segundo_fator(tela, _guarda_simples(), _Identidade(), 5)
+    assert tela.digitado == {"#otp": "123456"}

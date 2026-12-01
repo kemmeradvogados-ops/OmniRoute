@@ -259,3 +259,13 @@ def test_a_habilidade_do_eproc_nao_volta_a_dizer_que_a_autenticacao_escapa_do_de
     assert any("cloudflare" in m for m in portal.MARCAS_DESAFIO)
     # E a habilidade diz ONDE mediu, em vez de falar do eproc em geral.
     assert "eproc da 2ª Região em 21 de setembro de 2026" in eproc
+
+
+def test_a_habilidade_do_eproc_separa_o_cadastro_de_cada_tribunal_e_cita_o_relogio():
+    """Confirmado pelo advogado em 01/12/2026: o eproc estadual do Rio tem
+    cadastro proprio. E a extensao passou a parar por relogio fora de hora; a
+    habilidade precisa dizer que o remedio e o relogio, e nao a semente."""
+    texto = (PASTA / "acesso-eproc" / "SKILL.md").read_text(encoding="utf-8")
+    assert "Cada tribunal com eproc tem o seu cadastro" in texto
+    assert "não é motivo para tentar ali o login da 2ª Região" in texto
+    assert "e não regravar a semente" in texto

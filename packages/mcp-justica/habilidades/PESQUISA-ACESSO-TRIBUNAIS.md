@@ -433,6 +433,11 @@ de São Paulo sem login.
    Federal de Santa Catarina, texto de tela). A extensão gera o código pelo
    cofre, no computador do escritório: relógio adiantado ou atrasado ali vira
    código inválido e tentativa gasta. Entra na saúde da credencial.
+   Feito em 1º de dezembro de 2026, versão 0.12.0: antes de digitar a senha,
+   a extensão mede o relógio contra o cabeçalho de data do próprio servidor
+   do tribunal e para, sem gastar tentativa, a partir de 30 segundos de
+   diferença. Quantas janelas de 30 segundos cada portal aceita não foi
+   medido.
 4. **"Não usar 2FA neste dispositivo e navegador"** é opção oficial do eproc
    (texto de tela, Justiça Federal de Santa Catarina). Com o perfil
    persistente, pouparia o pedido de código. É troca de segurança por
