@@ -479,3 +479,43 @@ def test_as_duas_formas_de_obter_documento_passam_pela_mesma_porta():
     for acao in ACOES_DE_DOCUMENTO:
         negada = _guarda().avaliar(acao, "https://eproc.tjrj.jus.br/painel/doc/1")
         assert negada.permitido is False, f"{acao.value} escapou do padrao NEGAR"
+
+
+# ---------------- grafia da tela: acento e espaco (01/12/2026) ----------------
+#
+# Os manuais oficiais lidos em 01/12/2026 mostram os nomes exatos dos atos que
+# dao ciencia ou consomem prazo. A comparacao antiga, so em minusculas, deixava
+# passar "Tomar ciência" com acento.
+
+@pytest.mark.parametrize("alvo", [
+    "text=Tomar ciência",            # Processo Judicial Eletronico (1a Regiao, Bahia)
+    "a:has-text('Tomar Ciência')",
+    "text=Abrir Prazo",              # eproc
+    "button:has-text('Ler inteiro teor')",  # Domicilio Judicial Eletronico
+    "text=Renunciar Prazo",          # Projudi
+    "text=Ciência, com renúncia ao prazo",  # eproc
+])
+def test_grafia_da_tela_com_acento_e_espaco_bloqueia(alvo):
+    """Mede o RECONHECIMENTO do termo, e tambem que ele vence uma permissao
+    que libere o seletor por engano. So conferir `avaliar` sem permissao nao
+    distinguia nada: sem permissao todo clique ja e recusado, com termo ou sem."""
+    from justica_mcp.core.guarda_navegacao import GuardaNavegacao
+
+    assert GuardaNavegacao._termo_de_risco(alvo) is not None, alvo
+    liberado_por_engano = Permissao(
+        padrao_url=r"pje\.exemplo", descricao="tela liberada por engano",
+        conferido_em="2026-12-01", seletores_clicaveis=(alvo,))
+    g = _guarda(permissoes=[liberado_por_engano])
+    assert g.avaliar(Acao.CLICAR, alvo,
+                     url="https://pje.exemplo.jus.br/painel").permitido is False, alvo
+
+
+def test_leitura_comum_continua_livre_depois_da_normalizacao():
+    """Normalizar nao pode virar termo largo que barra leitura."""
+    from justica_mcp.core.guarda_navegacao import GuardaNavegacao
+
+    for alvo in ("https://eproc.trf2.jus.br/eproc/controlador.php?acao=processo_selecionar",
+                 "text=Consultar processos", "#txtNumProcesso",
+                 "text=Download Completo", "#salvarButton",
+                 "text=Prazo em aberto"):
+        assert GuardaNavegacao._termo_de_risco(alvo) is None, alvo

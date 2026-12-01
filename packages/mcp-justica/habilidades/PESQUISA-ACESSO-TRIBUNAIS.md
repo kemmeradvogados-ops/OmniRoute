@@ -645,6 +645,112 @@ navegação antes de a extensão tocar nesse sistema; hoje ela não toca.
   desliga a verificação. Precisam vir da máquina do escritório.
 - O manual do Portal de Serviços (Jus.br) respondeu 404 no endereço anotado.
 
+## 4-G. Os manuais destrinchados (fase 6, segunda etapa)
+
+Em 1º de dezembro de 2026 esta sessão tentou baixar os 145 endereços da fase 6,
+um de cada vez e com pausa por tribunal. Chegaram 97 com texto: 72 PDFs (1.730
+páginas) e 25 páginas da web. Os 48 restantes recusaram esta sessão (fora do
+Brasil) ou falharam pelo certificado do Rio; o comando
+`scripts/baixar_manuais.py` os busca da máquina do escritório. Os 97 foram lidos
+inteiros, em oito grupos por sistema, e cada manual ganhou uma ficha com a
+página de cada fato, em `docs/pesquisa/fichas-manuais/`.
+
+As afirmações que mais pesam foram conferidas no texto original antes de entrar
+aqui. As que não puderam ser conferidas estão marcadas.
+
+### Ciência: cada sistema tem a sua regra, e às vezes cada tribunal
+
+| Sistema e tribunal | O que dá ciência ou abre prazo | Fonte conferida |
+| --- | --- | --- |
+| Domicílio Judicial Eletrônico | "Ler inteiro teor"; o manual diz que não há como conhecer o conteúdo sem dar ciência | manual do Conselho Nacional de Justiça, 3ª edição, p. 89 e 94 |
+| Processo Judicial Eletrônico, 1ª Região | "lupa vermelha" e o ícone de resposta | cartilha para advogados, aba "Expedientes" |
+| Processo Judicial Eletrônico, Bahia | "Tomar ciência" e "Responder"; sem isso, intimação feita ao fim de 10 dias | manual do representante processual |
+| eproc, Minas Gerais | o prazo abre pela publicação no Diário de Justiça Eletrônico Nacional; o advogado não tem "Abrir prazo"; expediente no eproc é "meramente informacional" | manual do advogado, p. 16 e 17 |
+| eproc, São Paulo | desde 3 de junho de 2025, o prazo abre sozinho pela publicação no Diário Nacional; antes havia "Abrir Prazo" | painel do advogado, versões de 2024, 2025 e 2026 |
+| eproc, 2ª Região | "Abrir Prazo" ou 10 dias, mas escrito no manual da UNIDADE EXTERNA, perfil de quem não é parte | manual da unidade externa, p. 13 |
+| e-SAJ, São Paulo | o painel é "meramente informativo"; a intimação vale pelo Diário | painel do advogado, p. 4 |
+| Projudi, Paraná | visualizar a citação abre o prazo ("A abertura do prazo, neste caso, se dá na visualização da citação") | manual do perfil do representante legal |
+
+Para o advogado na 2ª Região, nenhum manual lido diz como o prazo abre.
+[Inferência] A regra dos 10 dias é a da lei nº. 11.419/2006, artigo 5º, § 3º,
+e provavelmente vale; mas Minas Gerais e São Paulo mostram que o tribunal pode
+contar pela publicação no Diário Nacional. [Não verificado] para a 2ª Região.
+
+**Consequência para o painel de intimações:** listar pelos agrupadores e
+localizadores ("Processos com prazo em aberto", "Pendentes de ciência ou de seu
+registro", a grade do Domicílio, a mesa do Projudi), e nunca clicar em ícone de
+expediente. A trava de navegação passou, no mesmo dia, a reconhecer a grafia da
+tela com acento e espaço ("Tomar ciência" passava) e a barrar "Abrir Prazo",
+"Ler inteiro teor" e "Renunciar".
+
+### Protocolo: os próprios sistemas têm rascunho
+
+- e-SAJ: "SALVAR PARA PROTOCOLAR DEPOIS", e o perfil de assessor, que prepara
+  e não vê o botão de assinar.
+- eproc de Minas Gerais: "Salvar para Distribuição Futura" e "Preparar
+  Movimentação".
+
+[Inferência] É o encaixe natural para "a extensão prepara, o advogado confere e
+assina": a extensão deixa o rascunho no próprio tribunal, e quem protocola é o
+advogado.
+
+Peticionar encerra os prazos marcados (eproc de Minas Gerais e Justiça do
+Trabalho); "Ciência, com renúncia ao prazo" e "Renúncia ao prazo" encerram
+prazo sem petição, e no painel paulista a renúncia em bloco fica a um clique da
+lista.
+
+### Guias e custas
+
+- e-SAJ de São Paulo: a guia é informada em "Despesas Processuais" e "a queima
+  da guia ocorrerá no momento do cadastro da petição"; guia não validada entra
+  como R$ 0,00 e não impede o protocolo (peticionamento inicial, p. 8).
+  Informar uma guia já a consome.
+- eproc de São Paulo: a guia da apelação é gerada e vinculada depois do
+  peticionamento; a do agravo é paga antes.
+- Bahia, DAJE; Pernambuco, SICAJUD; Rondônia, guia avulsa. Os manuais de custas
+  do eproc paulista só aparecem listados no índice.
+
+### Limites de arquivo encontrados
+
+eproc de Minas Gerais, 100 MB; Processo Judicial Eletrônico da 1ª Região, até 40
+anexos; e-SAJ do Acre, 3 MB por arquivo e 20 MB no total; 2ª Região, sustentação
+oral em MP3 até 10 MB e MP4 até 200 MB; Projudi de Mato Grosso (manual de 2010),
+PDF ou MP3 até 3 MB.
+
+### Conta e acesso
+
+- eproc de São Paulo: três bases, 1º grau, execução fiscal e Fazenda Pública,
+  e 2º grau; quem acessa "deve estar previamente cadastrado em cada uma delas"
+  (Infoeproc nº. 146, p. 2). [Inferência] A extensão hoje conhece os endereços
+  de 1º e 2º grau; a base de execução fiscal e Fazenda Pública não está
+  coberta.
+- eproc de São Paulo: a liberação do dispositivo ("Não usar o 2FA neste
+  computador e navegador") cai depois de 30 dias sem acesso (manual dos
+  cartórios, p. 9).
+- Justiça do Trabalho: entrada só pela Plataforma Digital do Poder Judiciário
+  desde 22 de abril de 2025; desde 3 de novembro de 2025 o código vem de
+  aplicativo autenticador, e não mais por e-mail (notícia da 12ª Região,
+  conferida). Nenhum manual lido trata da perda do aparelho.
+- Processo Judicial Eletrônico da Bahia: quem entra só com senha, sem
+  certificado, não vê o que é sigiloso.
+
+### Outros achados
+
+- Consultas de advogado não habilitado ficam registradas em "Acesso de
+  terceiros", com data, hora, nome e inscrição (Ceará); a parte 4 dos vídeos já
+  mostrava o mesmo na Justiça do Trabalho.
+- O Escritório Digital do Conselho Nacional de Justiça guarda login e senha dos
+  tribunais; não combina com a credencial única do escritório.
+- O tribunal do Distrito Federal cita um ambiente de testes do Processo
+  Judicial Eletrônico [Não verificado se é aberto a advogado].
+
+### O que não foi lido
+
+Os 48 que não baixaram daqui, entre eles todos os do Tribunal de Justiça do Rio,
+os do Superior Tribunal de Justiça, os da 2ª e da 15ª Regiões do Trabalho e os
+da 3ª e da 6ª Regiões federais. Os cinco de Santa Catarina vieram como tela de
+verificação e não puderam ser lidos.
+
 ## 5. Dá para montar habilidade dos outros tribunais agora?
 
 **Não, não com o padrão das quatro que existem.** O que elas afirmam foi lido

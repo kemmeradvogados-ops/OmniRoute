@@ -103,6 +103,16 @@ TERMOS_DE_RISCO = (
     "salvarconfiguracao", "salvar-configuracao",
     "alterarcadastro", "alterar-cadastro", "pessoa-alterar",
     "excluir", "remover",
+    # Quarta leva, dos manuais oficiais lidos em 01/12/2026. Os nomes que os
+    # tribunais dao aos atos que dao ciencia ou consomem prazo nao sao so
+    # "ciencia": no eproc ha "Abrir Prazo" (Justica Federal da 2a Regiao,
+    # manual da unidade externa, p. 13); no Domicilio Judicial Eletronico, "Ler
+    # inteiro teor" registra a ciencia (manual do Conselho Nacional de Justica,
+    # 3a edicao, p. 89 e 94); no Projudi e no eproc ha "Renunciar Prazo" e
+    # "Ciencia, com renuncia ao prazo".
+    "abrirprazo", "abrir-prazo",
+    "lerinteiroteor", "ler-inteiro-teor",
+    "renuncia", "renunciar",
 )
 
 # Baixar documento foi proibido em qualquer modo ate 21 de setembro de 2026,
@@ -154,6 +164,13 @@ class Permissao:
         return re.compile(self.padrao_url)
 
 
+def _sem_acento(texto: str) -> str:
+    import unicodedata
+
+    base = unicodedata.normalize("NFKD", texto)
+    return "".join(c for c in base if not unicodedata.combining(c))
+
+
 @dataclass
 class GuardaNavegacao:
     modo: Modo = Modo.ENSAIO
@@ -165,7 +182,13 @@ class GuardaNavegacao:
 
     @staticmethod
     def _termo_de_risco(alvo: str) -> Optional[str]:
-        normalizado = (alvo or "").lower().replace("_", "-")
+        # Sem acento e com espaco virando hifen. Ate 01/12/2026 a comparacao
+        # era so em minusculas, e "ciencia" nao barrava um botao escrito
+        # "Tomar ciência", com acento, que e o nome exato que os manuais do
+        # Processo Judicial Eletronico mostram. Termo que nao reconhece a
+        # grafia da tela nao protege.
+        normalizado = _sem_acento((alvo or "").lower()).replace(
+            "_", "-").replace(" ", "-")
         for termo in TERMOS_DE_RISCO:
             if termo in normalizado:
                 return termo
