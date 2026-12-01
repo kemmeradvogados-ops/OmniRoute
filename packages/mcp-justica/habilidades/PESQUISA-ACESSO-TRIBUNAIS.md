@@ -102,26 +102,98 @@ de acontecer do que explicar depois.
 `www.tjrj.jus.br/eproc/cronogramas` antes de decidir qualquer coisa com base
 nelas.
 
-## 4. Mapa nacional de sistemas: o que não deu para fechar
+## 4. Mapa nacional: o que as telas públicas mostraram
 
-A pergunta "qual sistema cada tribunal usa" não tem, hoje, resposta oficial
-consolidada que esta pesquisa tenha alcançado.
+Medido em 1º de dezembro de 2026, com navegador de verdade, abrindo apenas a
+tela de consulta pública. Nenhuma autenticação, nenhum processo consultado,
+nenhuma tentativa da credencial do escritório gasta.
 
-O Conselho Nacional de Justiça mantém o painel Panorama Tecnológico dos
-Sistemas de Processo Judicial Eletrônico, e informa que ao menos 33 tribunais
-usam exclusivamente o Processo Judicial Eletrônico. O detalhamento tribunal por
-tribunal está no painel, que esta pesquisa não conseguiu abrir.
+Entra na tabela abaixo só o tribunal cuja **tela se identificou**: devolveu
+código 200 e, ou trouxe formulário de busca visível, ou tem título que nomeia o
+sistema. Tribunal que respondeu de forma ambígua está na lista de indícios, e
+não na tabela.
 
-As listas que circulam fora dos tribunais estão defasadas ou se contradizem, e
-há migração em curso em vários estados ao mesmo tempo. Exemplos colhidos, todos
-**[Não verificado]**: o Tribunal de Justiça de São Paulo usa eproc no cível e
-mantém e-SAJ em parte da matéria; o Tribunal de Justiça do Paraná implanta o
-eproc por fases e mantém o Projudi no acervo antigo; o Tribunal de Justiça do
-Rio Grande do Sul está no eproc; o Tribunal de Justiça de Minas Gerais iniciou
-migração do Processo Judicial Eletrônico para o eproc.
+### Justiça Estadual
 
-Nenhuma dessas linhas serve para escrever habilidade. Servem para escolher onde
-medir primeiro.
+| Tribunal | Sistema na tela pública |
+| --- | --- |
+| Tribunal de Justiça do Acre | e-SAJ e eproc, os dois no ar |
+| Tribunal de Justiça da Bahia | eproc, primeiro grau |
+| Tribunal de Justiça do Ceará | e-SAJ |
+| Tribunal de Justiça do Distrito Federal e dos Territórios | Processo Judicial Eletrônico |
+| Tribunal de Justiça de Goiás | Projudi |
+| Tribunal de Justiça do Maranhão | Projudi |
+| Tribunal de Justiça de Minas Gerais | eproc, primeiro e segundo graus |
+| Tribunal de Justiça de Pernambuco | Processo Judicial Eletrônico |
+| Tribunal de Justiça do Paraná | Projudi |
+| Tribunal de Justiça de Roraima | Processo Judicial Eletrônico e Projudi |
+| Tribunal de Justiça de São Paulo | e-SAJ, e a tela do eproc também responde |
+
+O Tribunal de Justiça de Mato Grosso respondeu com tela própria, intitulada
+apenas "Consulta Processual", que não nomeia o sistema. Fica fora da tabela de
+propósito: o endereço sugere Processo Judicial Eletrônico, e sugestão de
+endereço não é medição.
+
+O Tribunal de Justiça do Rio de Janeiro não entra por varredura: o que a banca
+usa ali é o Portal de Serviços, medido direto pela extensão em 6 de outubro de
+2026, e a migração para o eproc está na seção 3.
+
+### Justiça Federal
+
+| Tribunal | Sistema na tela pública |
+| --- | --- |
+| Tribunal Regional Federal da 1ª Região | Processo Judicial Eletrônico |
+| Tribunal Regional Federal da 2ª Região | eproc |
+| Seção Judiciária do Rio de Janeiro | eproc |
+| Tribunal Regional Federal da 6ª Região | eproc, primeiro e segundo graus |
+
+### Justiça do Trabalho
+
+| Tribunal | Sistema na tela pública |
+| --- | --- |
+| Tribunal Regional do Trabalho da 11ª Região | Processo Judicial Eletrônico |
+| Tribunal Regional do Trabalho da 16ª Região | Processo Judicial Eletrônico |
+| Tribunal Regional do Trabalho da 18ª Região | Processo Judicial Eletrônico |
+| Tribunal Regional do Trabalho da 24ª Região | Processo Judicial Eletrônico |
+
+### Indícios, que não são medição
+
+Telas que responderam sem formulário visível, por carregarem o conteúdo depois,
+e por isso não foram contadas acima: as seções judiciárias de Alagoas, Ceará,
+Paraíba, Pernambuco, Rio Grande do Norte e Sergipe, todas em endereço de
+Processo Judicial Eletrônico, o que é coerente com a 5ª Região; o Tribunal
+Regional do Trabalho da 14ª Região; e o Tribunal de Justiça do Pará, cuja tela
+ficou carregando.
+
+### O que não foi alcançado, e por quê
+
+A varredura cobriu 27 Tribunais de Justiça, 6 Tribunais Regionais Federais, 27
+seções judiciárias da Justiça Federal, 24 Tribunais Regionais do Trabalho e o
+Tribunal Superior do Trabalho. Fechou pouco mais de um terço.
+
+A causa não é falta de tela pública: é que **cada tribunal escolhe o próprio
+endereço**, e a varredura tenta endereços no formato padrão de cada sistema.
+Onde o tribunal fugiu do padrão, nada responde. O Tribunal de Justiça de
+Pernambuco é o exemplo: a consulta dele está em `pje.cloud`, e só apareceu
+porque esse formato foi aprendido com outro tribunal.
+
+**Um bloqueio aconteceu, e é honesto registrar.** O Tribunal de Justiça de
+Santa Catarina respondeu com a tela "Verificação de segurança do portal
+institucional", dizendo que detectou muitas tentativas consecutivas de acesso
+em curto espaço de tempo e bloqueou o acesso. Foi a própria varredura que
+provocou isso, por tentar vários endereços em paralelo. Não se deve insistir
+naquele tribunal, e a continuação da varredura precisa ser sequencial e com
+pausa, em vez de paralela.
+
+### Como fechar o resto
+
+Para cada tribunal que faltou, o caminho que funciona é o mesmo que achou o
+Tribunal de Justiça de Pernambuco e o do Paraná: partir da página do tribunal,
+seguir o link de consulta processual que ela mesma oferece e anotar a tela que
+aparece. A primeira tentativa disso rendeu pouco porque as páginas iniciais dos
+tribunais são aplicações de página única, e os links não estão no documento
+inicial. Fazer isso direito exige esperar a página montar e procurar também em
+menus que só abrem com clique, tribunal por tribunal, devagar.
 
 ## 5. Dá para montar habilidade dos outros tribunais agora?
 
@@ -143,6 +215,10 @@ O que dá para fazer, em ordem de custo:
    honesta.
 3. **Custa uma tentativa por portal**: confirmar a segunda etapa de cada um.
    Isso só com o advogado presente, porque o código é dele.
+
+A varredura de 1º de dezembro mudou um pouco essa conta: para os tribunais da
+tabela da seção 4, o sistema já está medido, e o que falta para uma habilidade
+é medir a tela de entrada e a segunda etapa, não descobrir qual sistema é.
 
 Recomendação: antes de qualquer tribunal novo, medir o eproc do Tribunal de
 Justiça do Rio de Janeiro a fundo, pelo motivo da seção 3. É o portal para onde
