@@ -425,6 +425,10 @@ de São Paulo sem login.
    o seu próprio registro no aplicativo autenticador. Já no Processo Judicial
    Eletrônico o código seria um só para todos os tribunais (vídeo particular,
    demonstrado em três tribunais) [Não verificado].
+   Confirmado pelo advogado em 1º de dezembro de 2026 quanto ao Rio: o eproc
+   do Tribunal de Justiça tem login e cadastro próprios, distintos dos da
+   2ª Região; e a Justiça Federal do Rio usa o mesmo login e a mesma senha da
+   2ª Região.
 3. **Código recusado costuma ser relógio errado** (vídeo oficial da Justiça
    Federal de Santa Catarina, texto de tela). A extensão gera o código pelo
    cofre, no computador do escritório: relógio adiantado ou atrasado ali vira
