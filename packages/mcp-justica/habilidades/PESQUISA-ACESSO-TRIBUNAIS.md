@@ -285,6 +285,75 @@ nacional deve ser fechado a partir de uma máquina no Brasil**, e não daqui. O
 que esta sessão mediu e confirmou continua valendo, porque o que respondeu
 respondeu de verdade. O que não respondeu fica sem explicação única.
 
+## 4-B. Vídeos de tutorial: o que servem e o que não servem
+
+Sugestão do advogado em 1º de dezembro de 2026: há muitos vídeos no YouTube
+explicando como acessar cada portal e cada funcionalidade. A pesquisa foi feita
+no mesmo dia. O resultado tem uma parte útil e um limite que precisa ficar
+escrito.
+
+### O limite, primeiro
+
+**Não consigo ler o conteúdo dos vídeos.** Tentei: a página abre, o título vem
+certo, e não há transcrição nem legenda alcançável daqui. Consigo catalogar
+título, canal, idade e endereço. Nada além disso.
+
+Consequência direta: **vídeo nunca vira afirmação de habilidade pela minha
+mão.** O que eu não leio, eu não escrevo como fato. O que os vídeos podem ser é
+lista de onde olhar, para quem assiste.
+
+### O segundo limite, medido
+
+Buscar por tribunal **não identifica com segurança o sistema daquele
+tribunal**. Os resultados vazam entre estados: um vídeo sobre o eproc do
+Tribunal de Justiça de São Paulo apareceu entre os primeiros resultados para
+Tocantins, Santa Catarina, Sergipe e Rio Grande do Sul. Serve de pista fraca,
+não de atalho para o mapa da seção 4.
+
+### A parte útil: canais oficiais
+
+Esses são de canais dos próprios tribunais e conselhos, e tratam exatamente das
+funcionalidades que a banca usa. Valem como material de treinamento para a
+equipe e como roteiro do que medir em seguida.
+
+Portas nacionais, Conselho Nacional de Justiça:
+
+- Acesso ao Jus.br: https://www.youtube.com/watch?v=asfMRkVBDVs
+- Como acessar a consulta processual unificada: https://www.youtube.com/watch?v=UVJCl46ON9g
+
+Diário de Justiça Eletrônico Nacional, canal oficial do Tribunal de Justiça de
+Pernambuco:
+
+- Como acessar e obter informações: https://www.youtube.com/watch?v=_1hQLIg8QDA
+- Apresentação do Diário: https://www.youtube.com/watch?v=JPEWHye7W5g
+
+Verificação em duas etapas, que é o ponto que mais trava o trabalho:
+
+- Tutorial para advogados, eproc, Tribunal de Justiça de Santa Catarina: https://www.youtube.com/watch?v=yoosjUmjH7A
+- Ativação no eproc e no Sistema Eletrônico de Informações, Justiça Federal de Santa Catarina: https://www.youtube.com/watch?v=DGK7gmAns-M
+- Acesso ao Processo Judicial Eletrônico com CPF e senha, canal Suporte PJe: https://www.youtube.com/watch?v=3FS9XKYoTi0
+
+eproc, canal oficial do Tribunal de Justiça de Santa Catarina:
+
+- Como acessar o sistema: https://www.youtube.com/watch?v=9464_ai50N4
+- Confirmar correio eletrônico: https://www.youtube.com/watch?v=e_OgVQgdm4k
+
+### Um achado lateral que vale para o mapa
+
+O canal oficial do Tribunal de Justiça do Amapá tem vídeos sobre sistemas
+próprios, chamados Tucujuris e SERP JUD, que não estão entre os quatro que a
+extensão conhece. É pista de que aquele tribunal pode não usar nenhum dos
+quatro, e é mais um motivo para o mapa da seção 4 ser fechado medindo, e não
+deduzindo.
+
+### Como usar isto sem estragar o padrão
+
+Proposta, para o advogado decidir: os vídeos entram como **lista de leitura da
+equipe**, neste arquivo, e não dentro das habilidades. Quando alguém da banca
+assistir a um e confirmar um procedimento na tela do portal, aí sim aquilo vira
+medição, com data, e pode entrar na habilidade do portal como qualquer outra
+coisa medida.
+
 ## 5. Dá para montar habilidade dos outros tribunais agora?
 
 **Não, não com o padrão das quatro que existem.** O que elas afirmam foi lido
