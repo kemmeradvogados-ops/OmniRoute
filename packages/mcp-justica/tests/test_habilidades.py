@@ -277,3 +277,222 @@ def test_a_habilidade_do_eproc_alerta_contra_apagar_as_contas_dos_outros_tribuna
     texto = (PASTA / "acesso-eproc" / "SKILL.md").read_text(encoding="utf-8")
     assert "a semente do cofre deixa de valer" in texto
     assert "são outras contas e não devem ser apagadas" in texto
+
+
+# ==========================================================================
+# O plugin inteiro, 01/12/2026: habilidade nao cita o que nao existe.
+#
+# As habilidades novas ensinam COMANDOS e FERRAMENTAS. Comando que nao existe,
+# ensinado com toda a confianca de um texto bem escrito, manda o advogado
+# digitar coisa que o terminal recusa, e foi exatamente o que aconteceu neste
+# mesmo dia com o prefixo `.venv\Scripts\` que faltava. A guarda le o texto e
+# pergunta ao proprio programa.
+# ==========================================================================
+
+import contextlib
+import io
+import re
+import sys as _sys
+
+
+def _ajuda(modulo: str, argv: list) -> str:
+    """O texto de ajuda que o programa imprime, pedido a ele mesmo."""
+    import importlib
+
+    m = importlib.import_module(modulo)
+    buf = io.StringIO()
+    antes = _sys.argv
+    try:
+        _sys.argv = ["x"] + argv
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            try:
+                if modulo.endswith("diagnostico"):
+                    m.main()
+                else:
+                    m.main(argv)
+            except SystemExit:
+                pass
+    finally:
+        _sys.argv = antes
+    return buf.getvalue()
+
+
+PROGRAMAS = {
+    "justica-portal": "justica_mcp.portal",
+    "justica-credenciais": "justica_mcp.credenciais",
+}
+
+
+def _subcomandos(programa: str) -> set:
+    texto = _ajuda(PROGRAMAS[programa], ["--help"])
+    m = re.search(r"\{([a-z,\-]+)\}", texto)
+    assert m, texto[:300]
+    return set(m.group(1).split(","))
+
+
+def _trechos_de_codigo(texto: str) -> list:
+    return re.findall(r"`([^`\n]+)`", texto)
+
+
+def _todas_as_opcoes_conhecidas() -> str:
+    """Toda ajuda de todo subcomando, mais o fonte dos scripts da pesquisa."""
+    partes = [_ajuda("justica_mcp.diagnostico", ["--help"])]
+    for programa, modulo in PROGRAMAS.items():
+        for sub in _subcomandos(programa):
+            partes.append(_ajuda(modulo, [sub, "--help"]))
+    for script in (RAIZ / "scripts").glob("*.py"):
+        partes.append(script.read_text(encoding="utf-8"))
+    return "\n".join(partes)
+
+
+def test_todo_comando_citado_existe():
+    """Subcomando e opcao citados JUNTO de um programa tem de existir naquele
+    subcomando, conferido pela ajuda do proprio programa."""
+    for caminho in _habilidades():
+        for trecho in _trechos_de_codigo(caminho.read_text(encoding="utf-8")):
+            for programa, modulo in PROGRAMAS.items():
+                if programa not in trecho:
+                    continue
+                resto = trecho.split(programa, 1)[1].split()
+                if not resto or resto[0].startswith("-"):
+                    continue
+                sub = resto[0]
+                assert sub in _subcomandos(programa), (
+                    f"{caminho.parent.name} cita `{programa} {sub}`, que nao existe")
+                ajuda = _ajuda(modulo, [sub, "--help"])
+                for opcao in [t for t in resto[1:] if t.startswith("--")]:
+                    assert opcao in ajuda, (
+                        f"{caminho.parent.name} cita `{programa} {sub} {opcao}`, "
+                        "opcao que o subcomando nao tem")
+
+
+def test_toda_opcao_citada_existe_em_algum_lugar():
+    """Opcao citada sozinha (`--janela`, `--confirmo-varredura`) tem de
+    existir em algum comando da extensao ou script da pesquisa."""
+    conhecidas = _todas_as_opcoes_conhecidas()
+    for caminho in _habilidades():
+        for trecho in _trechos_de_codigo(caminho.read_text(encoding="utf-8")):
+            if trecho.startswith("git "):
+                continue  # opcao do git, e nao da extensao
+            for opcao in re.findall(r"(?<![\w-])(--[a-z][a-z0-9-]+)", trecho):
+                assert opcao in conhecidas, (
+                    f"{caminho.parent.name} cita a opcao {opcao}, que nenhum "
+                    "comando da extensao tem")
+
+
+def test_toda_ferramenta_citada_existe_no_conector():
+    import json
+
+    manifesto = json.loads((RAIZ / "conector" / "manifest.json").read_text(encoding="utf-8"))
+    nomes = {t["name"] for t in manifesto["tools"]}
+    for caminho in _habilidades():
+        for nome in re.findall(r"`(justica_[a-z_]+)`", caminho.read_text(encoding="utf-8")):
+            assert nome in nomes, f"{caminho.parent.name} cita `{nome}`, que o conector nao tem"
+
+
+def test_toda_habilidade_citada_existe():
+    """`extensao-justica` e instalada a parte; todas as outras sao deste plugin."""
+    externas = {"extensao-justica"}
+    existentes = {c.parent.name for c in _habilidades()}
+    padrao = re.compile(r"habilidades?\s+((?:`[a-z0-9-]+`(?:,\s*|\s+e\s+)?)+)")
+    for caminho in _habilidades() + [PLUGIN / "README.md"]:
+        texto = caminho.read_text(encoding="utf-8")
+        citadas = set()
+        for grupo in padrao.findall(texto):
+            citadas.update(re.findall(r"`([a-z0-9-]+)`", grupo))
+        if caminho.parent.name == "guia-rapido-da-extensao" or caminho.name == "README.md":
+            for linha in texto.splitlines():
+                if linha.startswith("|"):
+                    citadas.update(n for n in re.findall(r"`([a-z0-9-]+)`", linha)
+                                   if "-" in n)
+        for nome in citadas - externas:
+            assert nome in existentes, f"{caminho} cita a habilidade `{nome}`, que nao existe"
+
+
+def _botoes_da_secao(texto: str, titulo: str) -> list:
+    secao = texto.split(titulo, 1)[1].split("\n## ", 1)[0]
+    return re.findall(r"\"([^\"]+)\"", secao)
+
+
+def test_o_que_a_habilidade_de_ciencia_diz_que_a_trava_barra_ela_barra():
+    """Afirmar que a trava barra um botao que ela deixa passar e pior que
+    nao dizer nada: o leitor relaxa."""
+    from justica_mcp.core.guarda_navegacao import GuardaNavegacao
+
+    texto = (PASTA / "ciencia-e-prazos" / "SKILL.md").read_text(encoding="utf-8")
+    botoes = _botoes_da_secao(texto, "## O que a trava da extensão barra")
+    assert len(botoes) >= 5, botoes
+    for botao in botoes:
+        assert GuardaNavegacao._termo_de_risco(f"text={botao}"), botao
+
+
+def test_os_botoes_que_o_segundo_fator_manda_nunca_tocar_estao_barrados():
+    from justica_mcp.core.guarda_navegacao import GuardaNavegacao
+
+    texto = (PASTA / "segundo-fator" / "SKILL.md").read_text(encoding="utf-8")
+    assert "A trava da extensão já barra os dois" in texto
+    for botao in ("Desativar 2FA", "Cancelar Dispositivos Liberados"):
+        assert botao in texto
+        assert GuardaNavegacao._termo_de_risco(f"text={botao}"), botao
+
+
+def test_o_limite_do_relogio_dito_nas_habilidades_e_o_do_codigo():
+    from justica_mcp.core import relogio
+
+    for pasta in ("segundo-fator", "acesso-eproc"):
+        texto = (PASTA / pasta / "SKILL.md").read_text(encoding="utf-8")
+        assert f"chegar a {relogio.LIMITE_PARA_RECUSAR} segundos" in texto, pasta
+
+
+def test_o_alerta_do_stj_acompanha_o_codigo():
+    """No dia em que o campo do codigo da Central for configurado, este teste
+    falha de proposito: a habilidade precisa deixar de dizer que nao e."""
+    from justica_mcp import portal
+
+    texto = (PASTA / "acesso-stj" / "SKILL.md").read_text(encoding="utf-8")
+    assert "ainda não tem o campo do código configurado" in texto
+    assert portal.SELETORES_POR_SISTEMA["cpe"]["campo_codigo"] == "", (
+        "a extensao passou a preencher o codigo da Central; atualize acesso-stj")
+
+
+def test_os_rotulos_do_mapa_sao_os_que_a_varredura_imprime():
+    from justica_mcp import mapa_nacional as mn
+
+    reais = {mn.SEM_RESPOSTA, mn.RESPOSTA_DE_ERRO, mn.NAO_IDENTIFICADO,
+             mn.BLOQUEIO_DO_PORTAL, mn.RECUSA_POR_PAIS}
+    texto = (PASTA / "mapa-de-tribunais" / "SKILL.md").read_text(encoding="utf-8")
+    citados = {r.lower() for r in re.findall(r"`\[([A-Z-]+)\]`", texto)}
+    assert citados == reais, (citados, reais)
+
+
+def test_o_guia_rapido_classifica_o_custo_como_o_conector_declara():
+    """Gratuito tem de ser `somente_leitura` no conector; o que gasta
+    tentativa, nao."""
+    fonte = (RAIZ / "src" / "justica_mcp" / "tools.py").read_text(encoding="utf-8")
+
+    def somente_leitura(nome):
+        i = fonte.index(f'name="{nome}"')
+        return "somente_leitura(" in fonte[i:i + 200]
+
+    texto = (PASTA / "guia-rapido-da-extensao" / "SKILL.md").read_text(encoding="utf-8")
+    gratis = texto.split("**Gratuito**", 1)[1].split("**Gasta tentativa**", 1)[0]
+    gasta = texto.split("**Gasta tentativa**", 1)[1].split("\n\n", 1)[0]
+    gasta = gasta.split("Antes de qualquer uma", 1)[0]
+    gratis_nomes = re.findall(r"`(justica_[a-z_]+)`", gratis)
+    gasta_nomes = re.findall(r"`(justica_[a-z_]+)`", gasta)
+    assert len(gratis_nomes) >= 10 and len(gasta_nomes) >= 3
+    for nome in gratis_nomes:
+        assert somente_leitura(nome), f"{nome} esta como gratuito no guia"
+    for nome in gasta_nomes:
+        assert not somente_leitura(nome), f"{nome} esta como gasta-tentativa no guia"
+
+
+def test_o_guia_rapido_lista_os_tribunais_que_a_extensao_conhece():
+    from justica_mcp.core.tribunais import TRIBUNAIS
+
+    texto = (PASTA / "guia-rapido-da-extensao" / "SKILL.md").read_text(encoding="utf-8")
+    secao = texto.split("## Tribunais que a extensão conhece", 1)[1].split("\n## ", 1)[0]
+    assert len(TRIBUNAIS) == 5, "tribunal novo na extensao: atualize o guia rapido"
+    for nome in ("Superior Tribunal de Justiça", "2ª Região", "1ª Região",
+                 "Tribunal de Justiça do Rio de Janeiro", "Tribunal de Justiça de São Paulo"):
+        assert nome in secao, nome

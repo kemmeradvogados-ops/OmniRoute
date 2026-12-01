@@ -1,5 +1,6 @@
 {
   "name": "kemmer-justica",
+  "description": "Habilidades da Kemmer Advogados para usar a extensao Justica nos tribunais.",
   "owner": {
     "name": "Kemmer Advogados"
   },
@@ -7,7 +8,7 @@
     {
       "name": "justica-acesso-tribunais",
       "source": "./",
-      "description": "Uma habilidade por portal de tribunal, com o que foi medido em campo sobre entrada, segunda etapa, consulta gratuita e leitura de pecas."
+      "description": "Habilidades para usar a extensao Justica: um portal por habilidade, ciencia e prazos, segundo fator, cofre, diagnostico, atualizacao, protocolo, guias, mapa de tribunais e pesquisa."
     }
   ]
 }
