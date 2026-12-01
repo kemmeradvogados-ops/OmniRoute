@@ -153,6 +153,14 @@ def formato_real(cabeca: bytes) -> Optional[str]:
     return None
 
 
+def tamanho_legivel(bytes_: int) -> str:
+    """MB a partir de 1 MB; abaixo disso, KB. "0.0 MB" para um arquivo pequeno
+    foi o que a primeira execucao no escritorio mostrou, em 01/12/2026."""
+    if bytes_ >= MB:
+        return f"{bytes_ / MB:.2f} MB"
+    return f"{max(1, round(bytes_ / KB))} KB"
+
+
 def regra_para(tribunal: str, sistema: str) -> Optional[Regra]:
     """A regra do par, com a Justica do Trabalho reunida sob TRT."""
     t = (tribunal or "").strip().upper()
@@ -215,6 +223,7 @@ def _ler_pdf(caminho: Path) -> dict:
 class Conferencia:
     arquivo: str
     tamanho_mb: float = 0.0
+    tamanho: str = ""
     formato: Optional[str] = None
     pdf: dict = field(default_factory=dict)
     bloqueios: list = field(default_factory=list)
@@ -233,6 +242,7 @@ def conferir_arquivo(caminho: Path, regra: Optional[Regra],
         return c
     tamanho = caminho.stat().st_size
     c.tamanho_mb = round(tamanho / MB, 2)
+    c.tamanho = tamanho_legivel(tamanho)
     if tamanho == 0:
         c.bloqueios.append("arquivo vazio")
         return c
@@ -331,6 +341,7 @@ def conferir(tribunal: str, sistema: str, arquivos: list) -> dict:
         "bloqueios_gerais": gerais,
         "arquivos": [
             {"arquivo": i.arquivo, "tamanho_mb": i.tamanho_mb,
+             "tamanho": i.tamanho,
              "formato": i.formato, "paginas": i.pdf.get("paginas"),
              "passa": i.passa, "bloqueios": i.bloqueios, "alertas": i.alertas}
             for i in itens],
@@ -352,7 +363,7 @@ def conferir_do_terminal(tribunal: str, sistema: str, arquivos: list) -> int:
     print(f"  {r['aviso']}\n")
     for a in r["arquivos"]:
         estado = "PASSA" if a["passa"] else "NAO PASSA"
-        print(f"  [{estado}] {a['arquivo']}  {a['tamanho_mb']} MB  "
+        print(f"  [{estado}] {a['arquivo']}  {a['tamanho']}  "
               f"{(a['formato'] or '?').upper()}"
               + (f"  {a['paginas']} página(s)" if a["paginas"] else ""))
         for b in a["bloqueios"]:

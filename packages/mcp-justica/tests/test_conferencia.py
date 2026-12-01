@@ -213,3 +213,14 @@ def test_o_comando_do_terminal_confere_sem_pedir_configuracao(tmp_path, capsys):
                           "--sistema", "eproc", str(arquivo)])
     assert codigo == 0
     assert "[PASSA] Peticao.pdf" in capsys.readouterr().out
+
+
+def test_arquivo_pequeno_aparece_em_kb(tmp_path, capsys):
+    """Primeira execucao no escritorio, 01/12/2026: o icone de 5 KB saiu como
+    '0.0 MB'."""
+    assert cf.tamanho_legivel(5 * cf.KB) == "5 KB"
+    assert cf.tamanho_legivel(10) == "1 KB"
+    assert cf.tamanho_legivel(3 * cf.MB) == "3.00 MB"
+    cf.conferir_do_terminal("TRF2", "eproc", [_jpg(tmp_path / "Foto.jpg")])
+    saida = capsys.readouterr().out
+    assert "0.0 MB" not in saida and "Foto.jpg  1 KB" in saida
