@@ -751,6 +751,38 @@ os do Superior Tribunal de Justiça, os da 2ª e da 15ª Regiões do Trabalho e 
 da 3ª e da 6ª Regiões federais. Os cinco de Santa Catarina vieram como tela de
 verificação e não puderam ser lidos.
 
+## 4-H. O que a parte 5 dos vídeos trouxe: tribunais superiores
+
+Recebida em 1º de dezembro de 2026: 9 vídeos, 7 oficiais, 7 anteriores a 2025.
+
+### Superior Tribunal de Justiça: alerta
+
+1. **A Central do Processo Eletrônico passou a exigir autenticação de
+   múltiplo fator** (vídeo oficial de 2026, registrado por quadros): primeiro
+   um código enviado por e-mail, para confirmar o endereço; depois um QR code
+   para o aplicativo autenticador; depois o campo "Digite o código de 6 dígitos
+   do seu aplicativo autenticador", com o botão "Verificar Código".
+2. No cofre do escritório, "STJ / cpe" está sem segundo fator, e a
+   configuração da extensão para esse sistema tem o campo de código vazio:
+   foi escrita antes dessa exigência. [Inferência] O próximo login pela
+   extensão pararia na tela do código, depois de a senha já ter sido enviada.
+   Antes de usar a extensão no Superior Tribunal de Justiça: o advogado ativa
+   a autenticação no próprio portal, grava a semente no cofre e a tela nova é
+   medida com `ensaiar-login`, que não envia credencial.
+3. "Minhas publicações" não são intimações e não substituem o Diário (vídeo
+   oficial de 2020). A folha de rosto da petição comprova o envio e, na petição
+   incidental, vale para a contagem de prazo.
+4. A estrela de favorito inscreve o processo no aviso por e-mail
+   automaticamente.
+5. Peticionar: "resumo e envio", depois "enviar petição"; a confirmação e o
+   protocolo vão por e-mail.
+
+### Supremo Tribunal Federal
+
+Só vídeos particulares (2022 e 2024). O peticionamento tem uma etapa "não sou
+robô" (vídeo de junho de 2024): protocolo ali é sempre feito pela pessoa; a
+extensão não resolve, contorna nem disfarça verificação humana.
+
 ## 5. Dá para montar habilidade dos outros tribunais agora?
 
 **Não, não com o padrão das quatro que existem.** O que elas afirmam foi lido
