@@ -195,6 +195,47 @@ tribunais são aplicações de página única, e os links não estão no documen
 inicial. Fazer isso direito exige esperar a página montar e procurar também em
 menus que só abrem com clique, tribunal por tribunal, devagar.
 
+## 4-A. Os caminhos nacionais, que valem mais que a varredura
+
+Pergunta do advogado em 1º de dezembro de 2026: o Jus.br e o Diário de Justiça
+Eletrônico Nacional também ajudam? Sim, e com distinções que mudam a conta.
+Tudo abaixo foi medido na mesma data, com navegador de verdade.
+
+**DataJud, do Conselho Nacional de Justiça.** Já está dentro da extensão, em
+`api-publica.datajud.cnj.jus.br`. Respondeu com código 401, isto é, chegou e
+pediu chave. É uma porta nacional que já temos, cobre os tribunais e devolve
+dados do processo sem tocar em portal nenhum. Não traz peças.
+
+**Jus.br.** Medido: `www.jus.br` redireciona para o controle de acesso único do
+Processo Judicial Eletrônico, em `sso.cloud.pje.jus.br`, e pede CPF ou CNPJ e
+senha, com opção de certificado digital. **Não é consulta gratuita.** O que ele
+é, e isso tem valor, é UMA porta para vários tribunais em vez de uma porta por
+portal. Pela seção 2, essa porta tem verificação em duas etapas obrigatória
+desde 3 de novembro de 2025.
+
+**Diário de Justiça Eletrônico Nacional.** Aqui o resultado foi inesperado e
+precisa ser dito como é: `comunicaapi.pje.jus.br` respondeu **403, com a
+mensagem de que a distribuição bloqueia acesso a partir do nosso país**. O
+endereço `comunica.pje.jus.br` derrubou a conexão.
+
+Ou seja: **não foi possível medir o Diário Nacional a partir desta sessão, que
+roda fora do Brasil.** Isso não diz que ele não funciona; muito provavelmente
+funciona normalmente da máquina do escritório. Diz que esta sessão não é o
+lugar de medir.
+
+### A ressalva que isso joga sobre a seção 4
+
+Se um serviço do Judiciário bloqueia por país, outros podem bloquear também. A
+lista de tribunais "não alcançados" da seção 4, portanto, **mistura duas causas
+diferentes**: tribunal cujo endereço foge do formato padrão, e tribunal que
+recusou esta sessão por vir de fora do Brasil. A varredura, como está, não
+separa as duas.
+
+Consequência prática, e é a conclusão mais útil deste arquivo: **o mapa
+nacional deve ser fechado a partir de uma máquina no Brasil**, e não daqui. O
+que esta sessão mediu e confirmou continua valendo, porque o que respondeu
+respondeu de verdade. O que não respondeu fica sem explicação única.
+
 ## 5. Dá para montar habilidade dos outros tribunais agora?
 
 **Não, não com o padrão das quatro que existem.** O que elas afirmam foi lido
