@@ -84,6 +84,27 @@ _HOST_SOLTO = re.compile(
 _TITULO = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 _CAMPO = re.compile(r"^\s*[-*]\s*([^:]{2,80}):\s*(.*)$")
 
+# O rotulo em forma de pergunta, que pode vir SEM dois-pontos: "Fala de
+# verificacao em duas etapas? Como? Nao fala." Visto nas partes 1 a 3, em
+# 01/12/2026: so o `_CAMPO` dava o campo como faltando sempre que a resposta
+# nao trazia dois-pontos, e acusou 95 dos 108 videos. O rotulo para no ponto de
+# interrogacao, e a classe sem dois-pontos impede que um "Canal: ...?" vire
+# pergunta.
+_CAMPO_PERGUNTA = re.compile(
+    r"^\s*[-*]\s*([^:?]{2,80}\?(?:\s*[^:?\s][^:?]{0,20}\?)?)\s*(.*)$")
+
+# Endereco que a propria pesquisa avisa estar incompleto. Medir um endereco
+# cortado mede outro endereco, e o resultado enganaria o mapa.
+_AVISO_DE_CORTE = re.compile(r"^[^;\n]{0,40}?\b(cortad|truncad|incomplet)")
+
+
+def campo_da_linha(linha: str):
+    """(rotulo, valor) se a linha abre um campo, ou None."""
+    m = _CAMPO_PERGUNTA.match(linha) or _CAMPO.match(linha)
+    if not m:
+        return None
+    return m.group(1), m.group(2)
+
 
 def sem_acento(texto: str) -> str:
     base = unicodedata.normalize("NFKD", texto or "")
@@ -174,9 +195,9 @@ def ler_videos(texto: str) -> list:
         if atual is None:
             continue
         atual["linhas"].append(linha)
-        c = _CAMPO.match(linha)
+        c = campo_da_linha(linha)
         if c:
-            atual["campos"][sem_acento(c.group(1)).strip()] = c.group(2).strip()
+            atual["campos"][sem_acento(c[0]).strip()] = c[1].strip()
     return [v for v in videos
             if any(k.startswith("endereco") and "pagina" not in k
                    for k in v["campos"])]
@@ -202,13 +223,13 @@ def _trecho_do_campo_de_enderecos(video: dict) -> str:
     """
     dentro, partes = False, []
     for linha in video["linhas"]:
-        c = _CAMPO.match(linha)
+        c = campo_da_linha(linha)
         if c:
             if dentro:
                 break
-            if "enderecos de pagina" in sem_acento(c.group(1)):
+            if "enderecos de pagina" in sem_acento(c[0]):
                 dentro = True
-                partes.append(c.group(2))
+                partes.append(c[1])
             continue
         if dentro:
             if not linha.strip():
@@ -217,23 +238,32 @@ def _trecho_do_campo_de_enderecos(video: dict) -> str:
     return "\n".join(partes)
 
 
-def enderecos_na_tela(video: dict) -> list:
-    """Enderecos de pagina que o video mostra ou fala, normalizados em https."""
+def enderecos_na_tela(video: dict, cortados=None) -> list:
+    """Enderecos de pagina que o video mostra ou fala, normalizados em https.
+
+    O que a pesquisa marca como cortado vai para `cortados`, se a lista vier, e
+    nunca para a resposta.
+    """
     trecho = _trecho_do_campo_de_enderecos(video)
     achados = []
 
-    def guardar(url):
+    def guardar(url, depois=""):
         url = url.rstrip(".;:)")
+        if _AVISO_DE_CORTE.match(sem_acento(depois)):
+            if cortados is not None and url not in cortados:
+                cortados.append(url)
+            return
         if "youtube.com" in url or "youtu.be" in url or url.endswith(".mp4"):
             return
         if url not in achados:
             achados.append(url)
 
-    for url in _URL.findall(trecho):
-        guardar(url)
+    for m in _URL.finditer(trecho):
+        guardar(m.group(0), trecho[m.end():])
     resto = _URL.sub(" ", trecho)
     for m in _HOST_SOLTO.finditer(resto):
-        guardar("https://" + m.group(1).lower() + (m.group(2) or ""))
+        guardar("https://" + m.group(1).lower() + (m.group(2) or ""),
+                resto[m.end():])
     return achados
 
 
@@ -241,7 +271,8 @@ def conferir(texto: str) -> dict:
     videos = ler_videos(texto)
     relatorio = {"videos": len(videos), "incompletos": [], "oficiais": 0,
                  "antigos": 0, "sem_transcricao": 0, "medir": [],
-                 "vazamentos": [], "recusados": [], "fora_do_mapa": []}
+                 "vazamentos": [], "recusados": [], "fora_do_mapa": [],
+                 "cortados": []}
     for v in videos:
         faltam = campos_faltando(v)
         if faltam:
@@ -263,7 +294,7 @@ def conferir(texto: str) -> dict:
 
         declaradas = next((siglas_do_titulo(p) for p in reversed(v["pais"])
                            if siglas_do_titulo(p)), set())
-        for url in enderecos_na_tela(v):
+        for url in enderecos_na_tela(v, relatorio["cortados"]):
             sigla = sigla_do_endereco(url)
             if sigla is None:
                 relatorio["fora_do_mapa"].append(url)
@@ -295,6 +326,9 @@ def imprimir(nome: str, r: dict) -> None:
               f"de {real.upper()}: {url}")
     for url, motivo in r["recusados"]:
         print(f"  [RECUSADO] {url}: {motivo}")
+    for url in r["cortados"]:
+        print(f"  [CORTADO] {url}: a pesquisa avisa que esta incompleto; nao "
+              f"vai para a medicao")
     for url in r["fora_do_mapa"]:
         print(f"  [FORA DO MAPA] {url}")
     if r["medir"]:

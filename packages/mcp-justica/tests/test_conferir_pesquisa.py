@@ -311,3 +311,87 @@ def test_arquivo_ausente_explica_sem_erro_tecnico(tmp_path, capsys):
     saida = capsys.readouterr().out
     assert "Nao achei o arquivo" in saida
     assert "LEIA-ME" in saida
+
+
+# Partes 1 a 3, recebidas em 01/12/2026. Trechos reais, com o titulo do video
+# e o tribunal mantidos; nenhum dado de processo.
+PARTE_3 = """
+## 1. Tribunal Regional Federal da 1ª Região e seções judiciárias
+
+### 1.1 Consulta pública, sem login
+
+#### Como consultar seu processo contra o INSS no PJE do TRF 1.
+- Endereço: https://www.youtube.com/watch?v=Aff7LrV_Dcw
+- Canal, e se é oficial (sim ou não): julianoleiteadv (youtube.com/@julianoleiteadv). Oficial: não.
+- Data de publicação (se anterior a 2025, avisar): 19 de jun. de 2023. ATENÇÃO: vídeo anterior a 2025.
+- Sistema e grau mostrados na tela: Consulta pública do Processo Judicial Eletrônico da Justiça Federal da 1ª Região, primeiro grau, sem login.
+- Fala de verificação em duas etapas? Como? Não fala (vídeo de 2023).
+- Passos, numerados, com o minuto de cada um:
+  1. (2:13) Clicar em "consulta processual", que é a consulta pública.
+- Botões, menus, abas e campos citados, com o nome exato: "consulta processual" [como falado, Não verificado]
+- Endereços de página que aparecem na tela: A descrição do vídeo traz um endereço de consulta pública que começa por pje1g.trf1.jus.br/consultapub (truncado na leitura) [Não verificado].
+- Observações e [Não verificado]: Duração: 3:26.
+
+## 2. Tribunal Regional Federal da 3ª Região e seções judiciárias de São Paulo e de Mato Grosso do Sul
+
+### 2.10 Baixar peças e o processo completo
+
+#### Vídeo tutorial - Como efetuar download do processo em PDF (título na página do tribunal)
+- Endereço: https://www.trf3.jus.br/documentos/dpje/videos-tutoriais/Video_tutorial_-_Como_efetuar_download_do_processo_em_PDF.mp4
+- Canal, e se é oficial (sim ou não): Tribunal Regional Federal da 3ª Região. Oficial: sim.
+- Data de publicação (se anterior a 2025, avisar): sem data no vídeo.
+- Sistema e grau mostrados na tela: Processo Judicial Eletrônico da Justiça Federal da 3ª Região.
+- Fala de verificação em duas etapas? Como? Não aparece.
+- Passos, numerados, com o minuto de cada um:
+  1. (0:05) Tela "Quadro de avisos".
+- Botões, menus, abas e campos citados, com o nome exato: "Quadro de avisos"
+- Endereços de página que aparecem na tela: pje1g.trf3.jus.br (lido, em baixa nitidez, na janela de download) [Não verificado]
+- Observações e [Não verificado]: Duração: 0:43.
+"""
+
+PARTE_1_CORTADO = """
+## 1. Tribunal de Justiça do Rio de Janeiro
+
+### 1.1 Consulta pública
+
+#### Video de exemplo do Rio
+- Endereço: https://www.youtube.com/watch?v=exemplo00001
+- Canal, e se é oficial (sim ou não): canal particular. Oficial: não.
+- Data de publicação (se anterior a 2025, avisar): 2025
+- Sistema e grau mostrados na tela: Portal de Serviços.
+- Fala de verificação em duas etapas? Como? Não fala.
+- Passos, numerados, com o minuto de cada um:
+  1. (0:10) Abrir o portal.
+- Botões, menus, abas e campos citados, com o nome exato: nenhum
+- Endereços de página que aparecem na tela: A descrição do vídeo traz um endereço que começa por https://portaltj.tjrj.j (cortado na tela) [Não verificado].
+- Observações e [Não verificado]: nenhuma.
+"""
+
+
+def test_campo_em_pergunta_sem_dois_pontos_conta_como_presente():
+    """Acusou 95 dos 108 videos das partes 1 a 3 como incompletos."""
+    relatorio = cpv.conferir(PARTE_3)
+    assert relatorio["videos"] == 2
+    assert relatorio["incompletos"] == []
+
+
+def test_endereco_truncado_nao_vai_para_a_medicao():
+    relatorio = cpv.conferir(PARTE_3)
+    assert relatorio["cortados"] == ["https://pje1g.trf1.jus.br/consultapub"]
+    assert relatorio["medir"] == ["trf3=https://pje1g.trf3.jus.br"]
+
+
+def test_endereco_cortado_no_meio_do_dominio_e_separado():
+    relatorio = cpv.conferir(PARTE_1_CORTADO)
+    assert relatorio["cortados"] == ["https://portaltj.tjrj.j"]
+    assert relatorio["fora_do_mapa"] == []
+    assert relatorio["medir"] == []
+
+
+def test_rotulo_com_dois_pontos_nao_vira_pergunta():
+    assert cpv.campo_da_linha(
+        "- Canal, e se é oficial (sim ou não): Fulano. Oficial: não. Por quê?"
+    )[0] == "Canal, e se é oficial (sim ou não)"
+    assert cpv.campo_da_linha(
+        "- Fala de verificação em duas etapas? Como? Sim. Em 2: ativação"
+    )[0] == "Fala de verificação em duas etapas? Como?"
