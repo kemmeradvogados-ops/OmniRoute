@@ -22,6 +22,51 @@ nas datas indicadas, e amarrado por `tests/test_habilidades.py`.
 | Portal de Serviços do Tribunal de Justiça do Rio de Janeiro | sim | não | 06/10/2026 |
 | eproc | não, há verificação humana da Cloudflare | sim, código do autenticador | 22/09, 02/10, 05/10 e 24/11/2026 |
 
+## 1-A. O painel do advogado do eproc da 2ª Região, medido em 01/12/2026
+
+Medido na tela real, numa autenticação só, com `--reconhecer-apos inicio`. Não
+há aqui número de processo, nome de parte, inscrição na Ordem nem a quantidade
+de cada fila: o que se registra é a FORMA da tela.
+
+**Onde o login desemboca.** A autenticação completa (credencial, código do
+autenticador e escolha de perfil) termina em "Alterar Cadastro", e não no
+painel. O endereço do painel leva parâmetro de sessão (`hash=`), que não se
+escreve de antemão. O link de início da própria tela (`a#btn-home`) leva ao
+"Painel do Advogado": é por isso que existe `--reconhecer-apos inicio`, que
+segue esse link em vez de adivinhar endereço.
+
+**Como o painel é montado.** As filas vivem em blocos `fieldset`, um por seção
+do tribunal (`fldCitacaoIntimacaoRJ`, `fldCitacaoIntimacaoTRF2`,
+`fldCitacaoIntimacaoES`), e em blocos próprios para petições iniciais
+preparadas, substabelecimento, audiências, conciliações, perícias e recursos do
+tribunal. Dentro de cada bloco, a célula do rótulo leva um identificador que é
+o próprio rótulo sem espaço: `td#processoscomprazoemaberto`,
+`td#processoscomprazoemaberto-urgente`, a de processos pendentes de citação ou
+intimação (com uma variante para urgentes), a de pendentes de intimação de
+homologação de acordo, a de pendentes de citação do artigo 334 do Código de
+Processo Civil, a de processos com intimação de pauta e
+`td#decursosdeprazonosúltimos30dias`.
+
+**A quantidade é um link, e o link é a lista.** O número de cada fila é o texto
+de uma ligação para `controlador.php?acao=citacao_intimacao_prazo_aberto_listar`
+e congêneres. Ler o número é de graça; CLICAR nele abre a lista de intimações, e
+é exatamente o que a extensão não faz. O comando `painel` lê o número e nunca
+segue o link.
+
+**A tabela não tem coluna fixa.** Na mesma tela há tabelas de quatro colunas e
+de duas. Por isso a leitura casa rótulo com o número que vem DEPOIS dele na
+linha, em vez de supor em qual coluna o número mora, e relata separadamente
+todo rótulo que ficou sem número.
+
+**A sessão não sobrevive ao fechamento do navegador.** Conferida com `sessao`
+logo depois da medição, a sessão já estava fechada. Cada leitura de painel
+custa, portanto, uma tentativa de credencial e um código.
+
+**Cuidado com o relato de ligações.** Nesta tela os endereços das filas das
+seções trazem a inscrição na Ordem no parâmetro `loginUsuario`. O relato passou
+a omitir esse valor em 01/12/2026; antes disso, colar o reconhecimento desta
+tela numa conversa publicava a inscrição.
+
 ## 2. O que os tribunais publicam sobre a verificação em duas etapas
 
 Tudo nesta seção vem de fonte publicada por tribunal, conselho ou seccional da

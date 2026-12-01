@@ -1682,6 +1682,44 @@ def test_ligacoes_ilegiveis_nao_derrubam_o_relato(capsys):
     assert "ilegiveis" in capsys.readouterr().out
 
 
+# --------------------------------------------------------------------------
+# A inscricao na Ordem no endereco da ligacao
+#
+# Medido em 01/12/2026 no painel do advogado do eproc da 2a Regiao: as filas
+# das secoes levam `loginUsuario=<inscricao>` no endereco. O relato de ligacoes
+# e feito para ser colado em conversa, e inscricao na Ordem e dado pessoal.
+# --------------------------------------------------------------------------
+
+def test_o_valor_da_identidade_sai_do_endereco_e_o_nome_fica():
+    """Quem le precisa saber que a tela pede identidade, e nao de quem."""
+    from justica_mcp.portal import endereco_sem_inscricao
+
+    endereco = ("controlador.php?acao=controlador_links&secao=TRF2"
+                "&loginUsuario=RJ000111&go=citacao_intimacao")
+    saiu = endereco_sem_inscricao(endereco)
+    assert "RJ000111" not in saiu
+    assert "loginUsuario=<omitido>" in saiu
+    assert "acao=controlador_links" in saiu
+    assert "go=citacao_intimacao" in saiu
+
+
+def test_endereco_sem_identidade_passa_intacto():
+    from justica_mcp.portal import endereco_sem_inscricao
+
+    endereco = "controlador.php?acao=citacao_intimacao_prazo_aberto_listar"
+    assert endereco_sem_inscricao(endereco) == endereco
+
+
+def test_o_relato_de_ligacoes_nao_publica_a_inscricao(capsys):
+    """A prova de comportamento: a omissao tem de chegar ao que e impresso."""
+    p = _PaginaComLigacoes([_Ancora(
+        "5", "controlador.php?link=login_advogado&loginUsuario=RJ000111")])
+    _listar_ligacoes(p)
+    saida = capsys.readouterr().out
+    assert "RJ000111" not in saida
+    assert "loginUsuario=<omitido>" in saida
+
+
 def test_reconhecimento_interno_aceita_varias_telas():
     """Cada login custa uma tentativa do teto e um codigo lido no celular.
     Reconhecer tela a tela multiplicava esse custo por motivo de

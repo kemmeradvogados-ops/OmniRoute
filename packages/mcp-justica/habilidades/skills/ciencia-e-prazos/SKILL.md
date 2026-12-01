@@ -21,7 +21,7 @@ A base legal é a lei nº. 11.419/2006, artigo 5º, § 3º: a consulta ao teor d
 | Processo Judicial Eletrônico (1ª Região, Bahia) | "lupa vermelha", "Tomar ciência" e "Responder". O agrupador "Pendentes de ciência ou de seu registro" mostra o prazo máximo para a ciência ficta. |
 | eproc de São Paulo | Desde 3 de junho de 2025, nada no painel: o prazo abre no primeiro dia útil seguinte à publicação no Diário de Justiça Eletrônico Nacional. |
 | eproc de Minas Gerais | Nada no painel: o prazo corre da publicação no Diário Nacional, e o expediente no eproc é "meramente informacional". O advogado não tem "Abrir prazo". |
-| eproc da 2ª Região | Para o advogado, não medido. O manual da unidade externa (quem não é parte) fala em "Abrir Prazo" ou 10 dias. [Não verificado] para o advogado. |
+| eproc da 2ª Região | Para o advogado, continua não medido. O manual da unidade externa (quem não é parte) fala em "Abrir Prazo" ou 10 dias. [Não verificado] para o advogado. O painel do advogado foi medido em 1º de dezembro de 2026, mas o que ele mostra é a fila, e não a regra do prazo. |
 | e-SAJ de São Paulo | O painel é "meramente informativo"; a intimação vale pela publicação no Diário. O checkbox "Fechar" tira a pendência do painel. |
 | Projudi do Paraná | Visualizar a citação abre o prazo. |
 
@@ -41,10 +41,13 @@ Desde a versão 0.12.1, a trava de navegação reconhece a grafia da tela, com a
 - O Diário de Justiça Eletrônico Nacional não tem ciência: o prazo corre da publicação. A consulta por inscrição na Ordem é segura (ferramentas `justica_publicacoes_por_oab` e `justica_publicacoes_por_processo`).
 - A grade do Domicílio mostra tipo, "data final ciência" e "forma ciência" sem abrir nada.
 - "Minhas publicações" da Central do Processo Eletrônico do Superior Tribunal de Justiça não são intimações e não substituem o Diário.
+- O painel do advogado do eproc da 2ª Região, pelo comando `justica-portal painel --tribunal TRF2 --sistema eproc --confirmo-tentativa-unica`. Ele lê o NOME de cada fila ("Processos com prazo em aberto", "Processos pendentes de citação/intimação", "Decursos de prazo nos últimos 30 dias") e QUANTOS processos há em cada uma, e não abre nada: o número é um link para a lista, e o comando lê o número sem segui-lo. Custa uma tentativa de credencial e um código, porque a sessão do eproc não sobrevive ao fechamento do navegador. Medido em 1º de dezembro de 2026.
 
 ## Antes de concluir
 
 Nunca diga que "não há intimação" apoiado só no painel: diga qual painel foi lido, em que data e hora, e lembre que, onde o prazo corre do Diário, o que vale é a publicação.
+
+E leia o rodapé da leitura antes de concluir. "NENHUM LOCALIZADOR RECONHECIDO" não quer dizer que não há prazo: quer dizer que a tela não foi reconhecida. "SEM QUANTIDADE AO LADO" quer dizer que o rótulo foi lido e o número não, e que a tela pode ter mudado de forma. Nos dois casos, pare e avise o advogado em vez de concluir ausência.
 
 ## Estilo
 

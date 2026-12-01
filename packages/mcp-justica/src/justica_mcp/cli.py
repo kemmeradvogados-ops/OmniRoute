@@ -291,6 +291,31 @@ def main(argv: list[str] | None = None) -> int:
                      dest="reenviar",
                      help="reenvia a credencial na hora se o portal voltar ao login apos o desafio, e so quando nao houver mensagem de erro")
 
+    pa = sub.add_parser(
+        "painel",
+        help="le o painel do advogado: NOME e QUANTIDADE de cada localizador. "
+             "Nao abre processo nem intimacao, entao nao da ciencia")
+    pa.add_argument("--url", default=None, help=portal.AJUDA_URL)
+    pa.add_argument("--tribunal", required=True)
+    pa.add_argument("--sistema", required=True)
+    pa.add_argument("--confirmo-tentativa-unica", action="store_true",
+                    dest="confirmado",
+                    help="confirma que autoriza UMA tentativa de login real")
+    pa.add_argument("--perfil", default=None,
+                    help="inscricao a usar quando houver mais de um perfil, "
+                         "por exemplo RJ000111")
+    pa.add_argument("--oculto", action="store_true")
+    pa.add_argument("--segundos", type=int, default=45)
+    pa.add_argument("--espera-humana", type=int,
+                    default=portal.ESPERA_HUMANA_PADRAO, dest="espera_humana",
+                    help="segundos para o operador marcar a caixa do desafio "
+                         "do Cloudflare")
+    pa.add_argument("--reenviar-apos-desafio", action="store_true",
+                    dest="reenviar",
+                    help="reenvia a credencial na hora se o portal voltar ao "
+                         "login apos o desafio, e so quando nao houver "
+                         "mensagem de erro")
+
     pc = sub.add_parser("pecas", help="lista as pecas ja gravadas na pasta do processo")
     pc.add_argument("--processo", required=True)
     pc.add_argument("--teto", type=int, default=40,
@@ -795,6 +820,13 @@ def main(argv: list[str] | None = None) -> int:
                 perfil=args.perfil, oculto=args.oculto, segundos=args.segundos,
                 espera_humana=args.espera_humana, reenviar=args.reenviar,
                 reconhecer_apos=args.reconhecer_apos,
+            )
+        if args.comando == "painel":
+            return portal.painel_do_advogado(
+                args.url, args.tribunal, args.sistema,
+                confirmado=args.confirmado, perfil=args.perfil,
+                oculto=args.oculto, segundos=args.segundos,
+                espera_humana=args.espera_humana, reenviar=args.reenviar,
             )
         if args.comando == "entrar":
             return portal.entrar(

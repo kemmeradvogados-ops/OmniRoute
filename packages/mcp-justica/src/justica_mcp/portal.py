@@ -4816,6 +4816,34 @@ def destino_resolvido(pagina, destino: str) -> Optional[str]:
     return endereco
 
 
+def _abrir_dentro_da_sessao(pagina, guarda, destino: str, segundos: int,
+                            descricao: str) -> bool:
+    """Leva a sessao ja autenticada a outra tela DO MESMO portal.
+
+    So NAVEGA. A autorizacao acrescentada e de mesma origem e nao libera
+    clique nem preenchimento, e o destino passa pelos termos de risco como
+    qualquer outro endereco: `dar-ciencia` no proprio portal continua barrado.
+
+    Devolve True quando a tela carregou, e False quando a trava barrou ou a
+    pagina nao veio. Em ambos os casos de falha o motivo ja foi impresso: quem
+    chama nao precisa repetir o recado, e nao deve seguir lendo a tela.
+    """
+    guarda.permissoes.append(permissao_de_origem(pagina.url, descricao))
+    try:
+        guarda.avaliar(Acao.NAVEGAR, destino, url=destino).exigir()
+    except NavegacaoBloqueada as exc:
+        print(f"    TRAVA: {exc}")
+        print("    Nada foi lido. O destino precisa ser do mesmo portal.")
+        return False
+    try:
+        pagina.goto(destino, timeout=segundos * 1000, wait_until="domcontentloaded")
+    except Exception as exc:
+        print(f"    Nao carregou: {type(exc).__name__}: {exc}")
+        return False
+    _assentar(pagina, segundos)
+    return True
+
+
 def _reconhecer_dentro_da_sessao(pagina, guarda, destino: str, segundos: int) -> None:
     """Le a estrutura de uma tela DENTRO da sessao ja autenticada.
 
@@ -4831,21 +4859,10 @@ def _reconhecer_dentro_da_sessao(pagina, guarda, destino: str, segundos: int) ->
     # Sem parametro: no eproc o endereco leva valor de sessao, e o relato e
     # feito para ser colado. Visto na medicao de 01/12/2026.
     print(f"\n  RECONHECENDO DENTRO DA SESSAO: {endereco_sem_dado(destino)}")
-    guarda.permissoes.append(permissao_de_origem(
-        pagina.url, "reconhecimento de tela interna, somente leitura"
-    ))
-    try:
-        guarda.avaliar(Acao.NAVEGAR, destino, url=destino).exigir()
-    except NavegacaoBloqueada as exc:
-        print(f"    TRAVA: {exc}")
-        print("    Nada foi lido. O destino precisa ser do mesmo portal.")
+    if not _abrir_dentro_da_sessao(
+            pagina, guarda, destino, segundos,
+            "reconhecimento de tela interna, somente leitura"):
         return
-    try:
-        pagina.goto(destino, timeout=segundos * 1000, wait_until="domcontentloaded")
-    except Exception as exc:
-        print(f"    Nao carregou: {type(exc).__name__}: {exc}")
-        return
-    _assentar(pagina, segundos)
     _relatar_tela(pagina, "TELA INTERNA")
     try:
         campos, _ = _coletar(pagina)
@@ -4963,6 +4980,29 @@ def agrupar_identificadores(nomes: list[str]) -> list[str]:
     return saida
 
 
+# Parametros de endereco que carregam a identidade de quem esta logado. O
+# relato de ligacoes imprime o endereco INTEIRO de proposito: e dele que sai o
+# `acao=` de cada tela, que e o ponto do reconhecimento. Mas no painel do eproc
+# da 2a Regiao, medido em 01/12/2026, as filas das secoes levam
+# `loginUsuario=<inscricao na Ordem>`, e o relato e feito para ser colado em
+# conversa. Inscricao na Ordem e dado pessoal, e este repositorio e publico:
+# ha guarda propria contra ela neste mesmo projeto desde 22/10/2026.
+PARAMETROS_DE_IDENTIDADE = ("loginUsuario", "usuario", "login", "cpf", "oab")
+
+_VALOR_DE_IDENTIDADE = re.compile(
+    r"(?i)\b(" + "|".join(PARAMETROS_DE_IDENTIDADE) + r")=[^&#\s]+")
+
+
+def endereco_sem_inscricao(endereco: str) -> str:
+    """O endereco com o valor dos parametros de identidade omitido.
+
+    Omite o VALOR e mantem o nome do parametro: quem le o relato precisa saber
+    que a tela pede identidade, e nao precisa saber de quem.
+    """
+    return _VALOR_DE_IDENTIDADE.sub(lambda m: f"{m.group(1)}=<omitido>",
+                                    endereco or "")
+
+
 def _listar_ligacoes(pagina, teto: int = 60) -> None:
     try:
         ancoras = pagina.query_selector_all("a[href]")
@@ -4984,7 +5024,297 @@ def _listar_ligacoes(pagina, teto: int = 60) -> None:
     print(f"    LIGACOES ({len(linhas)}"
           + (f", mostrando {teto}" if len(linhas) > teto else "") + "):")
     for texto, alvo in linhas[:teto]:
-        print(f"      {texto or '(sem texto)':42s} -> {alvo[:100]}")
+        print(f"      {texto or '(sem texto)':42s} -> "
+              f"{endereco_sem_inscricao(alvo)[:100]}")
+
+
+# --------------------------------------------------------------------------
+# LEITURA DO PAINEL: o nome de cada fila e QUANTOS processos ha nela.
+#
+# Medido no eproc da 2a Regiao em 01/12/2026. Depois do login a sessao
+# desemboca em "Alterar Cadastro"; o link de inicio da propria tela
+# (`a#btn-home`) leva ao "Painel do Advogado", e e dali que esta leitura le.
+#
+# O QUE ELA LE, E O QUE NAO LE. Le nome de localizador ("Processos com prazo
+# em aberto") e quantidade (um numero). NAO le, e nao pode ler, numero de
+# processo e nome de parte: a saida do terminal e colada em conversa, e numero
+# e nome sao dado de cliente num repositorio publico. O guarda disso nao e a
+# boa vontade de quem escreve: e `rotulo_de_localizador`, que RECUSA todo texto
+# com corrida de digitos, e `quantidade_de_localizador`, que recusa numero
+# grande demais para ser contagem de fila.
+#
+# E ELA NAO CLICA EM NADA. Clicar num localizador do painel abre a lista de
+# intimacoes, e abrir intimacao DA CIENCIA e inicia prazo. A leitura so olha a
+# tela onde o inicio parou.
+# --------------------------------------------------------------------------
+
+# A partir de quantos digitos seguidos o texto deixa de ser nome de fila e
+# passa a poder ser dado de alguem. Rotulo de verdade chega a tres ("art. 334
+# do Codigo de Processo Civil", "ultimos 30 dias"); numero de processo tem sete
+# so no sequencial, e inscricao na Ordem tem seis.
+DIGITOS_QUE_DENUNCIAM_DADO = 4
+
+# Quantos digitos uma contagem de fila pode ter. Cinco cabe qualquer acervo de
+# banca e nao cabe sequencial de processo, que tem sete.
+DIGITOS_DA_QUANTIDADE = 5
+
+TETO_DO_ROTULO = 70
+
+_CORRIDA_DE_DIGITOS = re.compile(r"\d{%d,}" % DIGITOS_QUE_DENUNCIAM_DADO)
+_SO_DIGITOS = re.compile(r"^\d+$")
+
+
+@dataclass(frozen=True)
+class Localizador:
+    """Uma fila do painel: como ela se chama e quantos processos ha nela."""
+
+    nome: str
+    quantidade: int
+
+
+@dataclass(frozen=True)
+class GrupoDoPainel:
+    """Um bloco do painel, com as filas que ele reune."""
+
+    nome: str
+    localizadores: tuple
+
+
+def rotulo_de_localizador(texto: Optional[str]) -> Optional[str]:
+    """O nome da fila, ou None quando aquele texto nao pode ser publicado.
+
+    Recusa, de proposito, mais do que o estritamente necessario: texto longo,
+    texto so de digitos e qualquer texto com corrida de digitos. Deixar passar
+    um numero de processo custa muito mais do que perder um rotulo.
+    """
+    limpo = " ".join((texto or "").split())
+    if not limpo or len(limpo) > TETO_DO_ROTULO:
+        return None
+    if _SO_DIGITOS.match(limpo) or _CORRIDA_DE_DIGITOS.search(limpo):
+        return None
+    return limpo
+
+
+def quantidade_de_localizador(texto: Optional[str]) -> Optional[int]:
+    """Quantos processos ha na fila, ou None quando aquilo nao e contagem."""
+    limpo = " ".join((texto or "").split())
+    if not _SO_DIGITOS.match(limpo) or len(limpo) > DIGITOS_DA_QUANTIDADE:
+        return None
+    return int(limpo)
+
+
+def localizadores_da_linha(celulas) -> tuple[list, list]:
+    """Casa cada rotulo com a quantidade que vem DEPOIS dele, na mesma linha.
+
+    `celulas` sao pares (texto, identificador) na ordem em que aparecem.
+
+    Ler pela ORDEM, e nao por coluna fixa, e o ponto. A medicao de 01/12/2026
+    mostrou tabelas de quatro colunas e de duas na mesma tela, e um relato de
+    estrutura nao diz em qual coluna mora o numero. Supor a coluna custaria
+    outra autenticacao para descobrir que a suposicao estava errada.
+
+    Devolve o que casou e, em separado, os rotulos que ficaram SEM quantidade.
+    Os orfaos sao relatados, nunca descartados em silencio: e por eles que se
+    descobre que a tela mudou de forma.
+    """
+    achados: list = []
+    orfaos: list = []
+    pendente: Optional[str] = None
+    for texto, identificador in celulas:
+        quantidade = quantidade_de_localizador(texto)
+        if quantidade is not None:
+            if pendente is not None:
+                achados.append(Localizador(pendente, quantidade))
+                pendente = None
+            continue
+        rotulo = (rotulo_de_localizador(texto)
+                  or rotulo_de_localizador(identificador))
+        if rotulo is None:
+            continue
+        if pendente is not None:
+            orfaos.append(pendente)
+        pendente = rotulo
+    if pendente is not None:
+        orfaos.append(pendente)
+    return achados, orfaos
+
+
+def _celulas_da_linha(linha) -> list:
+    """Os pares (texto, identificador) de uma linha, na ordem da tela.
+
+    Quando a celula tem dentro dela uma ligacao cujo texto e a contagem, a
+    celula vira DUAS: o rotulo primeiro e a contagem depois. No painel medido a
+    contagem e um link, e sem esta separacao o texto da celula sairia como
+    "Processos com prazo em aberto 1", que nao casa com nada.
+    """
+    pares: list = []
+    try:
+        celulas = linha.query_selector_all("td, th")
+    except Exception:
+        return pares
+    for celula in celulas:
+        try:
+            texto = celula.inner_text() or ""
+        except Exception:
+            texto = ""
+        try:
+            identificador = celula.get_attribute("id") or ""
+        except Exception:
+            identificador = ""
+        contagens: list = []
+        try:
+            for ancora in celula.query_selector_all("a"):
+                dentro = ancora.inner_text() or ""
+                if quantidade_de_localizador(dentro) is not None:
+                    contagens.append(dentro)
+        except Exception:
+            contagens = []
+        if contagens:
+            proprio = texto
+            for cada in contagens:
+                proprio = proprio.replace(cada, " ")
+            pares.append((proprio, identificador))
+            pares.extend((cada, "") for cada in contagens)
+        else:
+            pares.append((texto, identificador))
+    return pares
+
+
+def _nome_do_grupo(bloco) -> str:
+    """Como o bloco se chama: a legenda dele, ou o identificador dele."""
+    try:
+        legenda = bloco.query_selector("legend")
+    except Exception:
+        legenda = None
+    if legenda is not None:
+        try:
+            nome = rotulo_de_localizador(legenda.inner_text())
+        except Exception:
+            nome = None
+        if nome:
+            return nome
+    try:
+        return rotulo_de_localizador(bloco.get_attribute("id")) or "(bloco sem nome)"
+    except Exception:
+        return "(bloco sem nome)"
+
+
+def ler_painel(pagina) -> tuple[list, list]:
+    """Le o painel inteiro: os blocos, suas filas e as quantidades.
+
+    Le apenas os blocos MAIS INTERNOS. Portal aninha bloco dentro de bloco, e
+    contar o de fora junto com o de dentro faria cada fila aparecer duas vezes,
+    com nomes de grupo diferentes, que e pior do que nao contar.
+    """
+    try:
+        blocos = pagina.query_selector_all("fieldset")
+    except Exception as exc:
+        print(f"    Painel ilegivel: {type(exc).__name__}: {exc}")
+        return [], []
+
+    grupos: list = []
+    orfaos: list = []
+    for bloco in blocos:
+        try:
+            if bloco.query_selector("fieldset") is not None:
+                continue
+        except Exception:
+            pass
+        nome = _nome_do_grupo(bloco)
+        try:
+            linhas = bloco.query_selector_all("tr")
+        except Exception:
+            continue
+        do_bloco: list = []
+        for linha in linhas:
+            achados, sobras = localizadores_da_linha(_celulas_da_linha(linha))
+            do_bloco.extend(achados)
+            orfaos.extend(f"{nome}: {cada}" for cada in sobras)
+        if do_bloco:
+            grupos.append(GrupoDoPainel(nome, tuple(do_bloco)))
+    return grupos, orfaos
+
+
+def relatar_painel(grupos: list, orfaos: list, teto_de_orfaos: int = 30) -> None:
+    """Imprime o painel lido: nome e quantidade, e nada alem disso."""
+    print("\n  PAINEL DO ADVOGADO")
+    print("  Nome do localizador e QUANTIDADE. Nenhum processo foi aberto,")
+    print("  entao ninguem recebeu ciencia e nenhum prazo comecou por isto.")
+
+    if not grupos:
+        print("\n  NENHUM LOCALIZADOR RECONHECIDO nesta tela.")
+        print("  Isso NAO quer dizer que nao ha prazo: quer dizer que a leitura")
+        print("  nao reconheceu a tela. Confira com `--reconhecer-apos inicio`,")
+        print("  que imprime a estrutura, antes de concluir qualquer coisa.")
+    total = 0
+    filas = 0
+    for grupo in grupos:
+        print(f"\n    {grupo.nome}")
+        for cada in grupo.localizadores:
+            print(f"      {cada.quantidade:>6}  {cada.nome}")
+            total += cada.quantidade
+            filas += 1
+    if grupos:
+        print(f"\n  {len(grupos)} bloco(s), {filas} localizador(es), "
+              f"{total} processo(s) somado(s).")
+
+    if orfaos:
+        # Orfao e o aviso de que a tela mudou de forma. Calar aqui faria a
+        # leitura parecer completa justamente quando ela deixou de ser.
+        print(f"\n  SEM QUANTIDADE AO LADO ({len(orfaos)}): o rotulo foi lido e "
+              "o numero nao.")
+        print("  A tela pode ter mudado de forma. Nao conclua ausencia de prazo "
+              "destes:")
+        for cada in orfaos[:teto_de_orfaos]:
+            print(f"      {cada}")
+
+
+def painel_do_advogado(
+    url: Optional[str],
+    tribunal: str,
+    sistema: str,
+    *,
+    confirmado: bool = False,
+    perfil: Optional[str] = None,
+    oculto: bool = False,
+    segundos: int = 45,
+    espera_humana: int = ESPERA_HUMANA_PADRAO,
+    reenviar: bool = False,
+    cofre: Optional[Cofre] = None,
+    estado: Optional[Estado] = None,
+) -> int:
+    """Autentica UMA vez, vai ao inicio e le o painel. Nao abre nada.
+
+    Existe para responder "quanta coisa ha para fazer" sem dar ciencia a nada.
+    Era a pergunta que so tinha resposta abrindo a lista de intimacoes, e abrir
+    intimacao inicia prazo: a pergunta barata estava custando caro.
+    """
+    def depois(pagina, guarda, estado_local, identidade):
+        destino = destino_resolvido(pagina, DESTINO_INICIO)
+        if destino is None:
+            return 1
+        print(f"\n  INDO AO PAINEL: {endereco_sem_dado(destino)}")
+        if not _abrir_dentro_da_sessao(
+                pagina, guarda, destino, segundos,
+                "leitura do painel, somente leitura"):
+            return 1
+        try:
+            print(f"    Titulo: {pagina.title()!r}")
+        except Exception:
+            pass
+        grupos, orfaos = ler_painel(pagina)
+        relatar_painel(grupos, orfaos)
+        estado_local.registrar(
+            acao="leitura_de_painel", tribunal=identidade.tribunal,
+            sistema=identidade.sistema,
+            resultado=f"{len(grupos)} bloco(s), {len(orfaos)} sem quantidade")
+        return 0 if grupos else 1
+
+    return autenticar(
+        url, tribunal, sistema, confirmado=confirmado, perfil=perfil,
+        oculto=oculto, segundos=segundos, espera_humana=espera_humana,
+        reenviar=reenviar, cofre=cofre, estado=estado, apos_autenticar=depois,
+    )
 
 
 def _codigo_do_operador(rotulo: str, tamanho: Optional[int], oculto: bool,
