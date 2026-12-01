@@ -520,3 +520,20 @@ def test_o_cabecalho_e_yaml_valido(caminho):
     dados = yaml.safe_load(cabecalho)
     assert dados["name"] == caminho.parent.name
     assert len(dados["description"]) > 100, caminho.parent.name
+
+
+def test_a_tabela_de_limites_da_habilidade_bate_com_as_regras_do_codigo():
+    """A habilidade e a conferencia automatica dizem os mesmos limites. Limite
+    novo no codigo sem linha na habilidade, ou o contrario, divergem calados."""
+    from justica_mcp.conferencia import REGRAS
+
+    texto = (PASTA / "conferencia-antes-do-protocolo" / "SKILL.md").read_text(encoding="utf-8")
+    tabela = texto.split("## Limites de arquivo encontrados", 1)[1].split("\n## ", 1)[0]
+    for (tribunal, sistema), regra in REGRAS.items():
+        for valor in (regra.mb_por_arquivo, regra.mb_midia, regra.mb_total):
+            if valor is not None:
+                assert f"{valor:g} MB" in tabela, (tribunal, sistema, valor)
+        if regra.max_arquivos is not None:
+            assert f"{regra.max_arquivos - 1} anexos" in tabela, (tribunal, sistema)
+        if regra.pdfa_obrigatorio:
+            assert "PDF/A" in tabela

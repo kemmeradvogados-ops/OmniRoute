@@ -234,6 +234,17 @@ class ConsultaAutenticadaInput(NumeroInput):
     )
 
 
+class ConferirArquivosInput(BaseModel):
+    """Conferencia de arquivos antes do protocolo. Local: sem portal, sem tentativa."""
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    tribunal: str = Field(..., description="Sigla do tribunal, por exemplo TRF2, TJRJ, TRT1.")
+    sistema: str = Field(..., description="eproc, pje, esaj, dcp, ou jusbr para o Portal de Servicos.")
+    arquivos: list[str] = Field(
+        ..., min_length=1,
+        description=("Caminhos completos dos arquivos no computador do escritorio. "
+                     "O primeiro e tratado como o arquivo principal."))
+
+
 class AvisosInput(BaseModel):
     """Avisos que mexem em prazo. Leitura publica: sem login, sem tentativa."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
@@ -509,6 +520,22 @@ def registrar(mcp: Any) -> None:
             title=titulo, read_only_hint=True, destructive_hint=False,
             idempotent_hint=True, open_world_hint=True,
         )
+
+    @mcp.tool(name="justica_conferir_arquivos",
+              annotations=somente_leitura("Conferir arquivos antes do protocolo"))
+    async def justica_conferir_arquivos(params: ConferirArquivosInput) -> str:
+        """Confere os arquivos de uma peticao ANTES do protocolo, no computador.
+
+        Nao abre portal, nao autentica e nao gasta tentativa. Le do disco o
+        tamanho, o formato pelo conteudo (e nao pelo nome), e no PDF as paginas,
+        a protecao por senha e a declaracao de PDF/A. Nao devolve conteudo do
+        documento. Aplica as regras do tribunal e sistema que foram lidas em
+        manuais e videos, com a fonte de cada uma; regra de fonte nao oficial
+        so avisa. Tribunal sem regra conhecida recebe so a conferencia geral, e
+        a resposta diz isso: "passa" ali NAO quer dizer que o tribunal aceita.
+        """
+        from .conferencia import conferir
+        return _json(conferir(params.tribunal, params.sistema, params.arquivos))
 
     @mcp.tool(name="justica_avisos_do_tribunal",
               annotations=somente_leitura("Avisos que mexem em prazo"))

@@ -7,9 +7,20 @@ description: Conferência de petição e anexos antes de protocolar em tribunal 
 
 ## Quem protocola
 
-**A extensão não protocola.** No desenho combinado com o escritório, ela poderá preparar o protocolo, e o advogado confere e assina cada um, um por vez, nunca em lote, mesmo onde o sistema oferece assinatura em lote. Hoje ela só ajuda a conferir.
+**A extensão não protocola.** No desenho combinado com o escritório, ela poderá preparar o protocolo, e o advogado confere e assina cada um, um por vez, nunca em lote, mesmo onde o sistema oferece assinatura em lote. Hoje ela confere os arquivos.
 
 Os próprios sistemas têm rascunho, que é o encaixe natural para esse desenho: no e-SAJ, "SALVAR PARA PROTOCOLAR DEPOIS" e o perfil de assessor, que prepara e não vê o botão de assinar; no eproc de Minas Gerais e no de São Paulo, "Salvar para Distribuição Futura" e "Preparar Movimentação".
+
+## Conferir os arquivos, sem abrir portal
+
+A ferramenta `justica_conferir_arquivos` (ou, no terminal, `.venv\Scripts\justica-portal conferir-arquivos --tribunal TRF2 --sistema eproc` seguido dos arquivos) confere tamanho, formato pelo conteúdo, PDF protegido por senha, declaração de PDF/A e nome, pelas regras da tabela abaixo. O primeiro arquivo é tratado como o principal. Não abre portal e não gasta tentativa.
+
+Como ler o resultado:
+
+- **bloqueia**: regra de fonte oficial violada. Corrija antes de protocolar.
+- **atenção**: regra de fonte não oficial ou possivelmente desatualizada, ou ponto a conferir (PDF protegido, nome e conteúdo de formatos diferentes). Diga ao advogado e deixe a decisão com ele.
+- Tribunal sem regra conhecida recebe só a conferência geral: ali, "passa" NÃO quer dizer que o tribunal aceita.
+- PDF/A: confere-se só se o arquivo se DECLARA PDF/A; a declaração não prova conformidade.
 
 ## O que o protocolo faz com o prazo
 

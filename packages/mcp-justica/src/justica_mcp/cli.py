@@ -127,6 +127,18 @@ def main(argv: list[str] | None = None) -> int:
     av.add_argument("--visivel", action="store_true",
                     help="mostra a janela do navegador (tjrj)")
 
+    ca = sub.add_parser(
+        "conferir-arquivos",
+        help="confere tamanho, formato, PDF/A e nome dos arquivos antes do "
+             "protocolo, sem abrir portal",
+    )
+    ca.add_argument("--tribunal", required=True, dest="tribunal_da_conferencia",
+                    help="por exemplo TRF2")
+    ca.add_argument("--sistema", required=True, dest="sistema_da_conferencia",
+                    help="por exemplo eproc, ou jusbr")
+    ca.add_argument("arquivos", nargs="+",
+                    help="o primeiro e tratado como o arquivo principal")
+
     pn = sub.add_parser(
         "portas-nacionais",
         help="diz o que DataJud, Jus.br e o Diario Nacional respondem DAQUI",
@@ -492,6 +504,7 @@ def main(argv: list[str] | None = None) -> int:
         # escritorio nao configurou, e nao autentica em nenhum.
         if args.comando not in ("reconhecer", "mapear", "mapear-tribunais",
                                 "portas-nacionais", "avisos",
+                                "conferir-arquivos",
                                 "reindexar", "ambiente",
                                 "leituras", "sondar", "protocolo",
                                 "repor-config", "estrutura", "telas", "tela",
@@ -589,6 +602,12 @@ def main(argv: list[str] | None = None) -> int:
             return avisos.avisos_do_terminal(
                 args.tribunal_dos_avisos, de=args.de, ate=args.ate,
                 mes=args.mes, ano=args.ano, oculto=not args.visivel)
+        if args.comando == "conferir-arquivos":
+            from . import conferencia
+
+            return conferencia.conferir_do_terminal(
+                args.tribunal_da_conferencia, args.sistema_da_conferencia,
+                args.arquivos)
         if args.comando == "portas-nacionais":
             from . import mapa_nacional
 
