@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, Optional
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 
@@ -4092,6 +4092,9 @@ def autenticar(
                             else list(reconhecer_apos))
                 for i, destino in enumerate(destinos, 1):
                     print(f"\n  ===== TELA {i} de {len(destinos)} =====")
+                    destino = destino_resolvido(pagina, destino)
+                    if destino is None:
+                        continue
                     _reconhecer_dentro_da_sessao(pagina, guarda, destino, segundos)
 
             if apos_autenticar is not None:
@@ -4772,6 +4775,47 @@ def _esvaziar_teclado() -> None:
         pass
 
 
+# `--reconhecer-apos inicio`: segue o link de inicio da propria tela.
+#
+# Nasceu em 01/12/2026. No eproc da 2a Regiao a autenticacao desemboca em
+# "Alterar Cadastro", e nao no painel, e o endereco do painel leva parametro de
+# sessao que nao da para escrever de antemao. Pedir ao advogado que navegasse e
+# colasse a tela foi recusado por ele, com razao: nao escala. O link de inicio
+# esta na propria tela (`a#btn-home`, medido naquele dia), e segui-lo e
+# NAVEGAR para o mesmo portal: passa pela trava como qualquer outro destino,
+# inclusive pelos termos de risco, e nao clica em nada.
+DESTINO_INICIO = "inicio"
+SELETOR_DO_INICIO = "a#btn-home"
+
+
+def endereco_do_inicio(pagina) -> Optional[str]:
+    """O endereco do link de inicio da tela, ou None se ele nao existir."""
+    try:
+        elemento = pagina.query_selector(SELETOR_DO_INICIO)
+        if elemento is None:
+            return None
+        href = elemento.get_attribute("href") or ""
+    except Exception:
+        return None
+    href = href.strip()
+    if not href or href.startswith(("#", "javascript:")):
+        return None
+    return urljoin(pagina.url, href)
+
+
+def destino_resolvido(pagina, destino: str) -> Optional[str]:
+    """O endereco a reconhecer: o pedido, ou o do link de inicio para `inicio`."""
+    if destino.strip().lower() != DESTINO_INICIO:
+        return destino
+    endereco = endereco_do_inicio(pagina)
+    if endereco is None:
+        print(f"    O link de inicio ({SELETOR_DO_INICIO}) nao existe nesta tela. "
+              "Nada foi lido.")
+        return None
+    print(f"    Destino: o link de inicio da propria tela ({SELETOR_DO_INICIO}).")
+    return endereco
+
+
 def _reconhecer_dentro_da_sessao(pagina, guarda, destino: str, segundos: int) -> None:
     """Le a estrutura de uma tela DENTRO da sessao ja autenticada.
 
@@ -4784,7 +4828,9 @@ def _reconhecer_dentro_da_sessao(pagina, guarda, destino: str, segundos: int) ->
     preenchimento nenhum, e o destino passa pelos termos de risco como qualquer
     outro endereco.
     """
-    print(f"\n  RECONHECENDO DENTRO DA SESSAO: {destino}")
+    # Sem parametro: no eproc o endereco leva valor de sessao, e o relato e
+    # feito para ser colado. Visto na medicao de 01/12/2026.
+    print(f"\n  RECONHECENDO DENTRO DA SESSAO: {endereco_sem_dado(destino)}")
     guarda.permissoes.append(permissao_de_origem(
         pagina.url, "reconhecimento de tela interna, somente leitura"
     ))

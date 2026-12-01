@@ -256,7 +256,8 @@ def main(argv: list[str] | None = None) -> int:
                    dest="reconhecer_apos",
                    help="apos autenticar, LE a estrutura desta tela interna; pode ser "
                         "repetido para varias telas na mesma autenticacao. Nao clica "
-                        "nem preenche nada em nenhuma delas")
+                        "nem preenche nada em nenhuma delas. Com 'inicio', segue o "
+                        "link de inicio da propria tela (a#btn-home do eproc)")
     a.add_argument("--perfil", default=None,
                    help="inscricao a usar quando houver mais de um perfil, "
                         "por exemplo RJ000111")

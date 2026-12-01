@@ -10633,3 +10633,64 @@ def test_relogio_certo_deixa_o_codigo_seguir(monkeypatch):
     tela = _TelaDeCodigoComRelogio(["#otp", "#kc-login"], _SERVIDOR_MS + 1_000)
     assert portal._responder_segundo_fator(tela, _guarda_simples(), _Identidade(), 5)
     assert tela.digitado == {"#otp": "123456"}
+
+
+# --------------------------------------------------------------------------
+# `--reconhecer-apos inicio` (01/12/2026): o painel do eproc da 2a Regiao
+# leva parametro de sessao no endereco, e a autenticacao desemboca em
+# "Alterar Cadastro". O link de inicio da propria tela leva ao painel.
+# --------------------------------------------------------------------------
+
+class _LinkDeInicio:
+    def __init__(self, href):
+        self.href = href
+
+    def get_attribute(self, nome):
+        return self.href if nome == "href" else None
+
+
+class _TelaComInicio:
+    url = "https://eproc.jfrj.jus.br/eproc/controlador.php?acao=pessoa_alterar&hash=abc"
+
+    def __init__(self, href):
+        self.href = href
+
+    def query_selector(self, seletor):
+        if seletor == "a#btn-home" and self.href is not None:
+            return _LinkDeInicio(self.href)
+        return None
+
+
+def test_inicio_segue_o_link_da_propria_tela(capsys):
+    from justica_mcp.portal import destino_resolvido
+
+    tela = _TelaComInicio("controlador.php?acao=principal&hash=xyz")
+    assert destino_resolvido(tela, "inicio") == (
+        "https://eproc.jfrj.jus.br/eproc/controlador.php?acao=principal&hash=xyz")
+    assert "a#btn-home" in capsys.readouterr().out
+
+
+def test_inicio_sem_link_nao_le_nada(capsys):
+    from justica_mcp.portal import destino_resolvido
+
+    for href in (None, "#", "javascript:void(0)"):
+        assert destino_resolvido(_TelaComInicio(href), "INICIO") is None
+    assert "Nada foi lido" in capsys.readouterr().out
+
+
+def test_destino_comum_passa_intacto():
+    from justica_mcp.portal import destino_resolvido
+
+    url = "https://eproc.jfrj.jus.br/eproc/controlador.php?acao=x"
+    assert destino_resolvido(_TelaComInicio(None), url) == url
+
+
+def test_o_login_usa_o_destino_resolvido():
+    """A costura no laco do login: sem ela, 'inicio' iria para a trava como
+    endereco literal e nada seria lido."""
+    import inspect
+
+    from justica_mcp import portal
+
+    fonte = inspect.getsource(portal.autenticar)
+    assert "destino = destino_resolvido(pagina, destino)" in fonte
