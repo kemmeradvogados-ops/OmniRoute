@@ -131,6 +131,10 @@ def main(argv: list[str] | None = None) -> int:
     mt.add_argument("--oculto", action="store_true",
                     help="nao mostra a janela do navegador")
     mt.add_argument("--segundos", type=int, default=25)
+    mt.add_argument("--confirmo-varredura", action="store_true",
+                    dest="confirmo_varredura",
+                    help="exigido acima de cinco tribunais; varredura larga ja "
+                         "fez tribunal bloquear o endereco de quem a rodou")
     mt.add_argument("--pausa", type=float, default=2.5,
                     help="segundos entre aberturas; baixar isto ja provocou "
                          "bloqueio num tribunal")
@@ -577,7 +581,7 @@ def main(argv: list[str] | None = None) -> int:
                 alvos.extend(do_grupo)
             return mapa_nacional.mapear_tribunais(
                 alvos, oculto=args.oculto, segundos=args.segundos,
-                pausa=args.pausa)
+                pausa=args.pausa, confirmado=args.confirmo_varredura)
         if args.comando == "mapear":
             return portal.mapear(args.alvos, oculto=args.oculto, segundos=args.segundos)
         if args.comando == "sessao":

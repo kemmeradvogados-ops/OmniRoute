@@ -324,3 +324,56 @@ def test_o_comando_das_portas_nao_passa_pelo_preambulo_do_ambiente():
     fonte = inspect.getsource(cli.main)
     isentos = fonte.split('if args.comando not in (', 1)[1].split("):", 1)[0]
     assert '"portas-nacionais"' in isentos, isentos[:300]
+
+
+# ======================================== a varredura larga pede confirmacao
+
+def test_varredura_larga_pede_confirmacao(capsys, monkeypatch):
+    """Quem apanha do bloqueio e o endereco DO ESCRITORIO, o mesmo de onde se
+    consulta processo todo dia. Em 01/12/2026 uma varredura larga fez dois
+    tribunais bloquearem a maquina que a rodou."""
+    def nao_devia_abrir(*a, **k):
+        raise AssertionError("abriu navegador sem confirmacao")
+
+    monkeypatch.setattr(mn, "varrer_um_tribunal", nao_devia_abrir)
+    codigo = mn.mapear_tribunais(list(mn.GRUPOS["trf"]))
+    assert codigo == 2, codigo
+    dito = capsys.readouterr().out.lower()
+    assert "bloquearem" in dito and "escritorio" in dito, dito
+    assert "--confirmo-varredura" in dito, dito
+
+
+def test_poucos_tribunais_nao_pedem_confirmacao(monkeypatch):
+    """Pedir confirmacao para dois tribunais so ensinaria a confirmar sem
+    ler."""
+    vistos = []
+
+    class _Nav:
+        def close(self):
+            pass
+
+    monkeypatch.setattr(mn, "varrer_um_tribunal",
+                        lambda pagina, sigla, **k: vistos.append(sigla)
+                        or {"recusa": mn.SEM_RESPOSTA})
+    monkeypatch.setattr(mn, "_abrir_para_varredura",
+                        lambda oculto: (_Nav(), None))
+    codigo = mn.mapear_tribunais(["tjba", "tjpb"])
+    assert codigo == 0, codigo
+    assert vistos == ["tjba", "tjpb"], vistos
+
+
+def test_o_comando_de_varredura_nao_e_ferramenta_do_conector():
+    """Decisao deliberada: varredura larga e ato de quem sabe o que esta
+    fazendo, e nao algo que uma sessao de inteligencia artificial dispare por
+    achar util. O prejuizo de um tribunal bloqueado recai sobre o escritorio.
+    """
+    import json
+    import pathlib
+
+    raiz = pathlib.Path(__file__).resolve().parents[1]
+    manifesto = json.loads(
+        (raiz / "conector" / "manifest.json").read_text(encoding="utf-8"))
+    nomes = " ".join(t["name"] for t in manifesto["tools"])
+    assert "mapear_tribunais" not in nomes, (
+        "a varredura virou ferramenta do conector; ver o docstring de "
+        "`mapear_tribunais` antes de fazer isso")

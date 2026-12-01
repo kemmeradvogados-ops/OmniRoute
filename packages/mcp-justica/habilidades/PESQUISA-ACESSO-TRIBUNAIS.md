@@ -208,6 +208,14 @@ o mapa não pode ser fechado daquela máquina.
 **Rode-o de uma máquina no Brasil.** É a única forma de a lista de não
 alcançados ter uma causa só.
 
+Acima de cinco tribunais ele pede `--confirmo-varredura`, e a razão é dura:
+quem apanha do bloqueio não é um endereço qualquer, é o **do escritório**, o
+mesmo de onde se consulta processo todo dia. Pelo mesmo motivo ele não foi
+exposto como ferramenta do conector: varredura larga é ato deliberado de quem
+sabe o que está fazendo, e não algo que uma sessão de inteligência artificial
+dispare por achar útil. Há teste que falha se alguém transformá-lo em
+ferramenta.
+
 ### Como fechar o resto
 
 Para cada tribunal que faltou, o caminho que funciona é o mesmo que achou o

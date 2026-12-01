@@ -239,18 +239,71 @@ def varrer_um_tribunal(pagina: Any, sigla: str, *, segundos: int = 25,
     return ultima
 
 
-def mapear_tribunais(siglas: list, *, oculto: bool = True, segundos: int = 25,
-                     pausa: float = PAUSA_ENTRE_ABERTURAS) -> int:
-    """O comando. Varre sequencialmente e imprime uma linha por tribunal."""
-    from playwright.sync_api import sync_playwright
+# Acima deste tamanho, a varredura pede confirmacao. O numero nao e redondo
+# por acaso: foi com uma varredura larga que DOIS tribunais bloquearam o
+# endereco de onde ela saiu, em 01/12/2026.
+class _SessaoDoNavegador:
+    """Segura o navegador e o Playwright juntos, para que fechar feche os dois.
 
+    Existe para que o laco da varredura possa ser exercitado nos testes sem
+    abrir navegador nenhum: quem troca de lugar e `_abrir_para_varredura`.
+    """
+
+    def __init__(self, playwright, navegador):
+        self._playwright = playwright
+        self._navegador = navegador
+
+    def close(self) -> None:
+        try:
+            self._navegador.close()
+        finally:
+            self._playwright.stop()
+
+
+def _abrir_para_varredura(oculto: bool) -> tuple:
     import os
+
+    from playwright.sync_api import sync_playwright
 
     from .navegador import abrir_navegador
 
+    playwright = sync_playwright().start()
+    executavel = os.environ.get("JUSTICA_CHROMIUM") or None
+    navegador, pagina = abrir_navegador(playwright, oculto, executavel)
+    return _SessaoDoNavegador(playwright, navegador), pagina
+
+
+TRIBUNAIS_SEM_CONFIRMAR = 5
+
+
+def mapear_tribunais(siglas: list, *, oculto: bool = True, segundos: int = 25,
+                     pausa: float = PAUSA_ENTRE_ABERTURAS,
+                     confirmado: bool = False) -> int:
+    """O comando. Varre sequencialmente e imprime uma linha por tribunal.
+
+    POR QUE PEDE CONFIRMACAO, e por que isto NAO e uma ferramenta do conector:
+
+    quem apanha do bloqueio nao e um endereco qualquer, e o DO ESCRITORIO, que
+    e o mesmo de onde o advogado consulta processo todo dia. Em 01/12/2026 uma
+    varredura larga fez Santa Catarina e Paraiba bloquearem a maquina que a
+    rodou; a Paraiba respondia normalmente de manha. Perder um tribunal por
+    varredura e prejuizo desproporcional ao que ela entrega.
+
+    Entao a varredura larga e ato deliberado de quem sabe o que esta fazendo,
+    e nao algo que uma sessao de inteligencia artificial dispara sozinha por
+    achar util. E por isso que ela ficou no terminal.
+    """
     alvos = [s for s in (siglas or []) if s]
     if not alvos:
         print("  Informe ao menos um tribunal, por exemplo --tribunal tjba.")
+        return 2
+    if len(alvos) > TRIBUNAIS_SEM_CONFIRMAR and not confirmado:
+        print(f"  Sao {len(alvos)} tribunais, e varredura larga ja fez DOIS "
+              "tribunais bloquearem")
+        print("  o endereco de onde ela saiu. O endereco bloqueado seria o do "
+              "escritorio,")
+        print("  o mesmo de onde se consulta processo todo dia.")
+        print("  Se e isso mesmo, repita com --confirmo-varredura.")
         return 2
 
     print(f"  Varrendo {len(alvos)} tribunal(is), um de cada vez, com pausa de "
@@ -258,16 +311,14 @@ def mapear_tribunais(siglas: list, *, oculto: bool = True, segundos: int = 25,
     print("  Nenhuma autenticacao, nenhum processo consultado: so a tela "
           "publica.")
     achados = {}
-    with sync_playwright() as p:
-        executavel = os.environ.get("JUSTICA_CHROMIUM") or None
-        navegador, pagina = abrir_navegador(p, oculto, executavel)
-        try:
-            for sigla in alvos:
-                achados[sigla] = varrer_um_tribunal(
-                    pagina, sigla, segundos=segundos, pausa=pausa)
-                print(linha_do_relatorio(sigla, achados[sigla]))
-        finally:
-            navegador.close()
+    sessao, pagina = _abrir_para_varredura(oculto)
+    try:
+        for sigla in alvos:
+            achados[sigla] = varrer_um_tribunal(
+                pagina, sigla, segundos=segundos, pausa=pausa)
+            print(linha_do_relatorio(sigla, achados[sigla]))
+    finally:
+        sessao.close()
 
     firmes = [s for s, a in achados.items() if a.get("firme")]
     por_pais = [s for s, a in achados.items()
