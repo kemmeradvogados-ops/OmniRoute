@@ -435,3 +435,91 @@ def test_nenhuma_capacidade_fica_sem_declaracao_em_adaptador_nenhum():
     for adaptador, capacidades in MATRIZ.items():
         faltando = [c.value for c in Capacidade if c not in capacidades]
         assert not faltando, f"{adaptador!r} nao declara {faltando}"
+
+
+# ==========================================================================
+# O DOWNLOAD nao tem a mesma porta da consulta (01/12/2026)
+#
+# A ferramenta de CONSULTA recusa e-SAJ e PJe antes de autenticar, e a matriz
+# diz isso com razao. A de DOWNLOAD nao recusa: ela dispara o comando
+# `consultar` em segundo plano com o sistema que vier. A matriz dizia "SO PELA
+# LINHA DE COMANDO" tambem no download, e o assistente que le
+# `justica_capacidades` deixaria de usar a ferramenta que funciona.
+# ==========================================================================
+
+def _baixar_pela_ferramenta(monkeypatch, numero, sistema, **extra):
+    """EXECUTA `justica_baixar_autos`, trocando so o que toca rede e portal."""
+    import asyncio
+    import json
+    from types import SimpleNamespace
+
+    from justica_mcp import tools, trabalhos
+    from justica_mcp.core import acesso
+
+    capturados = []
+
+    async def _resolver(*a, **k):
+        return SimpleNamespace(sistema="indeterminado", motivo="")
+
+    class _Limite:
+        @classmethod
+        def do_ambiente(cls, estado):
+            return cls()
+
+        def exigir_folga(self):
+            pass
+
+    def _comecar(acao, rotulo, argumentos, _abrir=None):
+        capturados.append(list(argumentos))
+        return SimpleNamespace(identificador="trabalho-de-teste", estado="em curso")
+
+    monkeypatch.setattr(tools, "autenticado_habilitado", lambda: True)
+    monkeypatch.setattr(acesso, "config_portal", lambda t, s: object())
+    monkeypatch.setattr(tools, "resolver_sistema", _resolver)
+    monkeypatch.setattr(tools, "LimiteTentativas", _Limite)
+    monkeypatch.setattr(trabalhos.MURAL, "em_curso_para", lambda n: None)
+    monkeypatch.setattr(trabalhos.MURAL, "comecar", _comecar)
+    monkeypatch.setattr(tools._estado, "registrar", lambda **k: None)
+
+    class _Conector:
+        def __init__(self):
+            self.ferramentas = {}
+
+        def tool(self, name=None, annotations=None, **_):
+            def registrar(funcao):
+                self.ferramentas[name] = funcao
+                return funcao
+            return registrar
+
+    conector = _Conector()
+    tools.registrar(conector)
+    entrada = tools.BaixarAutosInput(numero=numero, sistema=sistema, **extra)
+    resposta = json.loads(asyncio.run(conector.ferramentas["justica_baixar_autos"](entrada)))
+    return resposta, capturados
+
+
+@pytest.mark.parametrize("numero,sistema,extra", [
+    ("00000017820208260100", "esaj", {}),                       # Sao Paulo, ficticio
+    ("00699003119995010009", "pje", {"aceito_o_termo": True}),  # 1a Regiao do Trabalho, ficticio
+])
+def test_a_ferramenta_de_download_aceita_esaj_e_pje(monkeypatch, numero, sistema, extra):
+    resposta, capturados = _baixar_pela_ferramenta(monkeypatch, numero, sistema, **extra)
+    assert "erro" not in resposta, resposta
+    assert resposta["trabalho"] == "trabalho-de-teste"
+    assert len(capturados) == 1
+    argumentos = capturados[0]
+    assert argumentos[0] == "consultar"
+    assert argumentos[argumentos.index("--sistema") + 1] == sistema
+    if extra.get("aceito_o_termo"):
+        assert "--aceito-o-termo" in argumentos
+
+
+def test_o_motivo_do_download_nao_manda_para_a_linha_de_comando():
+    """Quem a ferramenta de download alcanca nao leva a ressalva no
+    `BAIXAR_INTEGRA`. A ressalva da CONSULTA continua, e e outro teste."""
+    from justica_mcp.core.capabilities import Capacidade, consultar
+
+    for sistema in ("esaj", "pje"):
+        motivo = consultar(sistema, Capacidade.BAIXAR_INTEGRA).motivo
+        assert "SO PELA LINHA DE COMANDO" not in motivo, (sistema, motivo[:120])
+        assert "justica_baixar_autos" in motivo, sistema

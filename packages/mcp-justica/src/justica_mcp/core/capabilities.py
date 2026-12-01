@@ -246,8 +246,10 @@ MATRIZ: dict[str, dict[Capacidade, Declaracao]] = {
         ),
         Capacidade.BAIXAR_INTEGRA: Declaracao(
             Situacao.EXIGE_CREDENCIAL,
-            "SO PELA LINHA DE COMANDO. A copia da Pasta Digital foi "
-            "percorrida ponta a ponta em campo em 22/09/2026. ATENCAO: a "
+            "Pela ferramenta `justica_baixar_autos`, que roda o mesmo comando "
+            "da linha de comando em segundo plano [caminho pela ferramenta nao "
+            "conferido em campo], ou pela propria linha de comando. A copia da "
+            "Pasta Digital foi percorrida ponta a ponta em campo em 22/09/2026. ATENCAO: a "
             "copia e o PADRAO do comando, nao um extra. Sem `--documentos`, "
             "vale 'auto', que escolhe a integra quando a pasta do processo "
             "ainda esta vazia. Quem nao quer copia precisa dizer "
@@ -284,10 +286,13 @@ MATRIZ: dict[str, dict[Capacidade, Declaracao]] = {
         ),
         Capacidade.BAIXAR_INTEGRA: Declaracao(
             Situacao.EXIGE_CREDENCIAL,
-            "SO PELA LINHA DE COMANDO, e dependente do aceite do termo de "
+            "Pela ferramenta `justica_baixar_autos`, que roda o mesmo comando "
+            "da linha de comando em segundo plano [caminho pela ferramenta nao "
+            "conferido em campo], ou pela propria linha de comando; e dependente "
+            "do aceite do termo de "
             "responsabilidade da resolucao nº. 121 do Conselho Nacional de "
-            "Justica. O aceite e ato do advogado: sem `--aceito-o-termo` o "
-            "comando mostra o texto e para, e NADA e lido, nem a linha do "
+            "Justica. O aceite e ato do advogado: sem `--aceito-o-termo` (na "
+            "ferramenta, `aceito_o_termo`) o comando mostra o texto e para, e NADA e lido, nem a linha do "
             "tempo. A copia em si e o PADRAO (`--documentos` vale 'auto'); "
             "quem nao a quer precisa dizer `--documentos nenhum`.",
         ),
