@@ -279,3 +279,146 @@ def mapear_tribunais(siglas: list, *, oculto: bool = True, segundos: int = 25,
               "mapa NAO pode ser fechado daqui: os que nao responderam ficam "
               "sem causa unica. Rode este comando de uma maquina no Brasil.")
     return 0
+
+
+# ---------------------------------------------------------------------------
+# AS PORTAS NACIONAIS
+#
+# Perguntadas pelo advogado em 01/12/2026: o Jus.br e o Diario de Justica
+# Eletronico Nacional tambem ajudam? Medido no mesmo dia, e as tres respostas
+# sao diferentes entre si:
+#
+#   DataJud        401. Chegou e pediu chave. Ja esta dentro da extensao.
+#   Jus.br         redireciona para o controle de acesso unico do Processo
+#                  Judicial Eletronico e pede CPF ou CNPJ e senha. NAO e
+#                  consulta gratuita; o valor dele e ser UMA porta para varios
+#                  tribunais.
+#   Diario Nacional  403 dizendo que bloqueia acesso a partir do pais daquela
+#                  maquina. Nao deu para medir de la.
+#
+# Por isso isto virou comando: a resposta que importa e a da maquina do
+# escritorio, no Brasil, e nao a de uma sessao em nuvem.
+
+# `como` NAO e detalhe de implementacao, e medicao.
+#
+# Pedida sem navegador, a pagina do Jus.br responde 200 e parece aberta: o
+# desvio para o controle de acesso so acontece quando os programas DELA rodam.
+# Medir essa porta com requisicao simples diria ao escritorio que ela nao pede
+# nada, quando ela pede CPF ou CNPJ e senha. Entao ela se mede com navegador, e
+# a guarda deste arquivo nao deixa isso voltar atras.
+PORTAS_NACIONAIS = (
+    {"nome": "DataJud", "como": "requisicao",
+     "url": "https://api-publica.datajud.cnj.jus.br/",
+     "para_que": "dados do processo, de todos os tribunais, com chave publica"},
+    {"nome": "Jus.br", "como": "navegador",
+     "url": "https://www.jus.br/",
+     "para_que": "uma porta autenticada para varios tribunais"},
+    {"nome": "Diario de Justica Eletronico Nacional", "como": "requisicao",
+     "url": "https://comunicaapi.pje.jus.br/api/v1/comunicacao",
+     "para_que": "comunicacoes e intimacoes, de graca, em ambito nacional"},
+)
+
+
+def leitura_da_porta(nome: str, status: Optional[int], corpo: str,
+                     final: str = "") -> dict:
+    """O que esta porta respondeu, no mesmo vocabulario dos tribunais.
+
+    `401` aqui NAO e recusa: e a porta dizendo que existe e quer chave. Trata-lo
+    como falha mandaria o escritorio procurar defeito onde ha so credencial
+    faltando.
+    """
+    c = (corpo or "").lower()
+    if any(m in c for m in MARCAS_DE_PAIS):
+        return {"nome": nome, "recusa": RECUSA_POR_PAIS}
+    if status is None:
+        return {"nome": nome, "recusa": SEM_RESPOSTA}
+    if status == 401:
+        return {"nome": nome, "aberta": True, "pede": "chave"}
+    pista = ((final or "") + " " + (corpo or "")).lower()
+    if ("openid-connect" in pista or "/sso" in pista or "sso." in pista
+            or "voce esta se autenticando" in pista
+            or "você está se autenticando" in pista):
+        return {"nome": nome, "aberta": True, "pede": "autenticacao"}
+    if status == 403:
+        return {"nome": nome, "recusa": BLOQUEIO_DO_PORTAL}
+    if 200 <= status < 400:
+        return {"nome": nome, "aberta": True, "pede": "nada"}
+    return {"nome": nome, "recusa": SEM_RESPOSTA}
+
+
+def linha_da_porta(leitura: dict, para_que: str) -> str:
+    if leitura.get("aberta"):
+        pede = {"chave": "respondeu e pede chave",
+                "autenticacao": "respondeu e pede autenticacao",
+                "nada": "respondeu sem pedir nada"}[leitura["pede"]]
+        return f"  {leitura['nome']:40s} {pede}  ({para_que})"
+    explicacao = {
+        RECUSA_POR_PAIS: "RECUSA O PAIS DESTA MAQUINA",
+        BLOQUEIO_DO_PORTAL: "recusou o acesso",
+        SEM_RESPOSTA: "nao respondeu",
+    }[leitura["recusa"]]
+    return f"  {leitura['nome']:40s} {explicacao}"
+
+
+def _bater_na_porta(url: str, segundos: int) -> tuple:
+    """Uma requisicao, sem credencial nenhuma. Devolve (status, corpo, final)."""
+    import httpx
+
+    try:
+        with httpx.Client(follow_redirects=True, timeout=segundos) as cliente:
+            resposta = cliente.get(url)
+            return resposta.status_code, resposta.text[:600], str(resposta.url)
+    except Exception:
+        return None, "", url
+
+
+def _bater_com_navegador(url: str, segundos: int) -> tuple:
+    """Abre no navegador e deixa a pagina se decidir.
+
+    E o unico jeito de ver o desvio do Jus.br para o controle de acesso: ele
+    nao esta no cabecalho da resposta, esta no que a pagina faz depois.
+    """
+    import os
+
+    from playwright.sync_api import sync_playwright
+
+    from .navegador import abrir_navegador
+
+    with sync_playwright() as p:
+        executavel = os.environ.get("JUSTICA_CHROMIUM") or None
+        navegador, pagina = abrir_navegador(p, True, executavel)
+        try:
+            resposta = pagina.goto(url, timeout=max(1, segundos) * 1000,
+                                   wait_until="domcontentloaded")
+            pagina.wait_for_timeout(3000)
+            try:
+                corpo = (pagina.inner_text("body") or "")[:600]
+            except Exception:
+                corpo = ""
+            return (resposta.status if resposta else None), corpo, pagina.url
+        except Exception:
+            return None, "", url
+        finally:
+            navegador.close()
+
+
+def medir_portas_nacionais(*, segundos: int = 20, bater=None,
+                           bater_com_navegador=None) -> int:
+    """O comando. Diz o que cada porta nacional responde DESTA maquina."""
+    bater = bater or _bater_na_porta
+    bater_com_navegador = bater_com_navegador or _bater_com_navegador
+    print("  As portas nacionais, vistas desta maquina. Nenhuma credencial e")
+    print("  enviada: so se pergunta se a porta responde e o que ela pede.\n")
+    recusaram_pais = 0
+    for porta in PORTAS_NACIONAIS:
+        bate = bater_com_navegador if porta["como"] == "navegador" else bater
+        status, corpo, final = bate(porta["url"], segundos)
+        leitura = leitura_da_porta(porta["nome"], status, corpo, final)
+        if leitura.get("recusa") == RECUSA_POR_PAIS:
+            recusaram_pais += 1
+        print(linha_da_porta(leitura, porta["para_que"]))
+    if recusaram_pais:
+        print(f"\n  ATENCAO: {recusaram_pais} porta(s) recusaram por pais de "
+              "origem. Esta maquina esta fora do Brasil, e a medicao precisa "
+              "ser refeita de uma maquina no pais.")
+    return 0

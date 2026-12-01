@@ -114,6 +114,12 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--oculto", action="store_true")
     m.add_argument("--segundos", type=int, default=30)
 
+    pn = sub.add_parser(
+        "portas-nacionais",
+        help="diz o que DataJud, Jus.br e o Diario Nacional respondem DAQUI",
+    )
+    pn.add_argument("--segundos", type=int, default=20)
+
     mt = sub.add_parser(
         "mapear-tribunais",
         help="abre a TELA PUBLICA de cada tribunal e diz qual sistema esta la",
@@ -462,6 +468,7 @@ def main(argv: list[str] | None = None) -> int:
         # tribunal nem sistema do `.env`, porque varre tribunais que o
         # escritorio nao configurou, e nao autentica em nenhum.
         if args.comando not in ("reconhecer", "mapear", "mapear-tribunais",
+                                "portas-nacionais",
                                 "reindexar", "ambiente",
                                 "leituras", "sondar", "protocolo",
                                 "repor-config", "estrutura", "telas", "tela",
@@ -553,6 +560,10 @@ def main(argv: list[str] | None = None) -> int:
                 conferir_segundo_grau=args.conferir_segundo_grau,
                 confirmado=args.confirmado, oculto=args.oculto,
                 segundos=args.segundos)
+        if args.comando == "portas-nacionais":
+            from . import mapa_nacional
+
+            return mapa_nacional.medir_portas_nacionais(segundos=args.segundos)
         if args.comando == "mapear-tribunais":
             from . import mapa_nacional
 

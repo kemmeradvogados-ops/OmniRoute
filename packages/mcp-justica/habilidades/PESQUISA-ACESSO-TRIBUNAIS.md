@@ -246,6 +246,24 @@ roda fora do Brasil.** Isso não diz que ele não funciona; muito provavelmente
 funciona normalmente da máquina do escritório. Diz que esta sessão não é o
 lugar de medir.
 
+### O comando que mede as três portas
+
+```
+justica-portal portas-nacionais
+```
+
+Pergunta se cada porta responde e o que ela pede, sem enviar credencial
+nenhuma. Distingue três coisas: porta que respondeu e pede chave, porta que
+respondeu e pede autenticação, e porta que recusou. Quando alguma recusar por
+país, ele avisa que a medição precisa ser refeita no Brasil.
+
+Uma descoberta do caminho, que ficou dentro do comando: **o Jus.br só revela
+que exige autenticação quando um navegador de verdade roda os programas da
+página.** Pedida de forma simples, ela responde 200 e parece aberta. Medi-la
+assim diria ao escritório que a porta não pede nada, quando ela pede CPF ou
+CNPJ e senha. Por isso aquela porta é medida com navegador, e há teste que não
+deixa isso voltar atrás.
+
 ### A ressalva que isso joga sobre a seção 4
 
 Se um serviço do Judiciário bloqueia por país, outros podem bloquear também. A

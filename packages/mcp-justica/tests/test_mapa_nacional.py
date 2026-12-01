@@ -259,3 +259,68 @@ def test_o_comando_nao_passa_pelo_preambulo_do_ambiente():
     fonte = inspect.getsource(cli.main)
     isentos = fonte.split('if args.comando not in (', 1)[1].split("):", 1)[0]
     assert '"mapear-tribunais"' in isentos, isentos[:300]
+
+
+# ======================================================= as portas nacionais
+
+def test_quatro_zero_um_nao_e_recusa():
+    """O DataJud responde 401: existe e quer chave. Chamar isso de falha
+    mandaria o escritorio procurar defeito onde ha credencial faltando."""
+    leitura = mn.leitura_da_porta("DataJud", 401, "", "")
+    assert leitura.get("aberta") and leitura["pede"] == "chave", leitura
+
+
+def test_a_recusa_por_pais_da_porta_sai_com_nome_proprio():
+    leitura = mn.leitura_da_porta(
+        "Diario", 403,
+        "The Amazon CloudFront distribution is configured to block access "
+        "from your country.", "")
+    assert leitura["recusa"] == mn.RECUSA_POR_PAIS, leitura
+    linha = mn.linha_da_porta(leitura, "comunicacoes")
+    assert "RECUSA O PAIS" in linha, linha
+
+
+def test_porta_que_desvia_para_o_controle_de_acesso_pede_autenticacao():
+    leitura = mn.leitura_da_porta(
+        "Jus.br", 200, "Voce esta se autenticando em Portal Jus.br",
+        "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect/auth")
+    assert leitura["pede"] == "autenticacao", leitura
+
+
+def test_o_jus_br_e_medido_COM_NAVEGADOR(monkeypatch):
+    """A GUARDA QUE IMPORTA NESTA SECAO.
+
+    Pedida sem navegador, a pagina do Jus.br responde 200 e parece aberta: o
+    desvio para o controle de acesso so acontece quando os programas dela
+    rodam. Medi-la com requisicao simples diria ao advogado que a porta nao
+    pede nada, quando ela pede CPF ou CNPJ e senha.
+
+    Confere EXECUTANDO: cada forma de bater anota o que recebeu.
+    """
+    por_requisicao, por_navegador = [], []
+
+    def requisicao(url, segundos):
+        por_requisicao.append(url)
+        return 200, "", url
+
+    def navegador(url, segundos):
+        por_navegador.append(url)
+        return 200, "Voce esta se autenticando", "https://sso.cloud.pje.jus.br/x"
+
+    mn.medir_portas_nacionais(bater=requisicao, bater_com_navegador=navegador)
+
+    assert por_navegador == ["https://www.jus.br/"], (
+        "o Jus.br deixou de ser medido com navegador", por_navegador,
+        por_requisicao)
+    assert "https://www.jus.br/" not in por_requisicao, por_requisicao
+    assert len(por_requisicao) == 2, por_requisicao
+
+
+def test_o_comando_das_portas_nao_passa_pelo_preambulo_do_ambiente():
+    import inspect
+
+    from justica_mcp import cli
+
+    fonte = inspect.getsource(cli.main)
+    isentos = fonte.split('if args.comando not in (', 1)[1].split("):", 1)[0]
+    assert '"portas-nacionais"' in isentos, isentos[:300]
