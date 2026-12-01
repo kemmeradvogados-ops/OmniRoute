@@ -208,3 +208,34 @@ def test_a_leitura_de_peca_tambem_conhece_a_integra():
     fonte = inspect.getsource(documentos.escolher_documento_do_evento)
     assert "integra" in fonte.lower(), (
         "a leitura de peca do eproc nao menciona o acesso a integra")
+
+
+def test_o_que_a_habilidade_de_avisos_afirma_e_verdade(capsys):
+    """A habilidade manda usar uma ferramenta, diz quanto vale cada fonte e
+    diz o que ainda nao esta coberto. As tres afirmacoes sao conferidas
+    contra o codigo, e a ultima EXECUTANDO: tribunal sem leitor tem de ser
+    recusado, e nao respondido com lista vazia."""
+    import json
+
+    from justica_mcp import avisos
+
+    texto = (PASTA / "avisos-e-prazos" / "SKILL.md").read_text(encoding="utf-8")
+
+    assert "justica_avisos_do_tribunal" in texto
+    manifesto = json.loads(
+        (RAIZ / "conector" / "manifest.json").read_text(encoding="utf-8"))
+    assert "justica_avisos_do_tribunal" in {t["name"] for t in manifesto["tools"]}, (
+        "a habilidade manda usar uma ferramenta que o conector nao anuncia")
+
+    assert "São Paulo é fonte oficial" in texto
+    assert "Rio de Janeiro é fonte informativa" in texto
+    assert avisos.FONTE_OFICIAL == "oficial" and avisos.FONTE_INFORMATIVA == "informativa"
+
+    assert "Lista vazia **não** prova" in texto
+    assert "NAO prova" in avisos.AVISO_LISTA_NAO_PROVA
+
+    assert "os demais tribunais" in texto
+    assert avisos.avisos_do_terminal("tjmg") == 2, (
+        "a habilidade diz que os demais tribunais nao estao cobertos, e o "
+        "codigo passou a responder por um deles")
+    capsys.readouterr()

@@ -234,6 +234,26 @@ class ConsultaAutenticadaInput(NumeroInput):
     )
 
 
+class AvisosInput(BaseModel):
+    """Avisos que mexem em prazo. Leitura publica: sem login, sem tentativa."""
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    tribunal: str = Field(
+        ...,
+        description=("tjsp: indisponibilidade de sistemas do Tribunal de "
+                     "Justica de Sao Paulo. tjrj: suspensao de prazos do "
+                     "Tribunal de Justica do Rio de Janeiro."))
+    de: Optional[str] = Field(
+        default=None, description="Inicio do periodo, DD/MM/AAAA. So tjsp.")
+    ate: Optional[str] = Field(
+        default=None, description="Fim do periodo, DD/MM/AAAA. So tjsp.")
+    mes: Optional[int] = Field(
+        default=None, ge=1, le=12,
+        description="Mes do calendario, 1 a 12. So tjrj; sem ele, o mes atual.")
+    ano: Optional[int] = Field(
+        default=None, ge=2000, le=2100,
+        description="Ano do calendario. So tjrj; sem ele, o ano atual.")
+
+
 class SondarSistemasInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     numeros: list = Field(
@@ -489,6 +509,103 @@ def registrar(mcp: Any) -> None:
             title=titulo, read_only_hint=True, destructive_hint=False,
             idempotent_hint=True, open_world_hint=True,
         )
+
+    @mcp.tool(name="justica_avisos_do_tribunal",
+              annotations=somente_leitura("Avisos que mexem em prazo"))
+    async def justica_avisos_do_tribunal(params: AvisosInput) -> str:
+        """Indisponibilidade de sistemas (tjsp) e suspensao de prazos (tjrj).
+
+        Sem login e sem gastar tentativa. LEIA `fonte` ANTES DE USAR:
+
+          - `oficial` (Sao Paulo): comunicado do tribunal, com a base
+            normativa escrita nele;
+          - `informativa` (Rio): o proprio tribunal declara que nao substitui
+            a publicacao oficial. Serve de ALERTA; a data fatal se confere no
+            Diario. Diga isso ao advogado.
+
+        Cada calendario do Rio vem com `atualizado` e `desatualizado`. Ha
+        calendario de nucleo regional parado desde 2022: se `desatualizado`
+        for verdadeiro, avise antes de usar.
+
+        NUNCA conclua que nao houve indisponibilidade ou suspensao porque a
+        lista veio vazia: pagina que mudou de forma tambem devolve vazio.
+        """
+        # Importado aqui, como nas outras ferramentas deste arquivo. Faltou na
+        # primeira versao, e o teste que EXECUTA a ferramenta pegou: toda
+        # chamada voltaria "falha inesperada", e ler o codigo nao mostrava.
+        import asyncio
+        import datetime as _dt
+
+        from . import avisos
+
+        t = (params.tribunal or "").lower().strip()
+        try:
+            if t == "tjsp":
+                try:
+                    inicio = avisos._data_do_terminal(params.de)
+                    fim = avisos._data_do_terminal(params.ate)
+                except ValueError:
+                    return _erro("Data em formato que nao se reconhece.",
+                                 "data_invalida", "Use DD/MM/AAAA.")
+                comunicados = await asyncio.to_thread(
+                    avisos.ler_indisponibilidades_tjsp)
+                if inicio or fim:
+                    comunicados = avisos.comunicados_que_tocam(
+                        comunicados, inicio or _dt.date.min, fim or _dt.date.max)
+                return _json({
+                    "tribunal": "TJSP",
+                    "assunto": "indisponibilidade de sistemas",
+                    "fonte": avisos.FONTE_OFICIAL,
+                    "aviso_da_fonte": avisos.AVISO_FONTE_OFICIAL,
+                    "limite": avisos.AVISO_LISTA_NAO_PROVA,
+                    "comunicados": [{
+                        "periodo": c["expressao_de_data"] or c["publicado"],
+                        "assunto": c["assunto"],
+                        "dias": [d.isoformat() for d in c["datas"]],
+                        "data_reconhecida": c.get("data_reconhecida",
+                                                  bool(c["datas"])),
+                        "resumo": c["resumo"],
+                        "url": c["url"],
+                    } for c in comunicados],
+                })
+            if t == "tjrj":
+                hoje = _dt.date.today()
+                dados = await asyncio.to_thread(
+                    avisos.ler_suspensoes_tjrj,
+                    params.mes or hoje.month, params.ano or hoje.year)
+                return _json({
+                    "tribunal": "TJRJ",
+                    "assunto": "suspensao de prazos",
+                    "mes": dados["mes"], "ano": dados["ano"],
+                    "fonte": avisos.FONTE_INFORMATIVA,
+                    "aviso_da_fonte": avisos.AVISO_FONTE_INFORMATIVA,
+                    "limite": avisos.AVISO_LISTA_NAO_PROVA,
+                    "calendarios": [{
+                        "tipo": c["tipo"],
+                        "ano": c.get("ano"),
+                        "atualizado": c.get("atualizado"),
+                        "desatualizado": c.get("desatualizado", True),
+                        "trecho_do_mes": c.get("trecho", ""),
+                        "erro": c.get("erro"),
+                        "url": c["url"],
+                    } for c in dados["calendarios"]],
+                    "nucleos_regionais_nao_lidos": len(dados.get("nucleos", [])),
+                    "aviso_dos_nucleos": (
+                        "Calendarios por municipio dos nucleos regionais NAO "
+                        "foram lidos. Ha nucleo parado desde 2022: para comarca "
+                        "fora da Capital, confira a data de atualizacao antes "
+                        "de usar."),
+                })
+            return _erro(
+                "Avisos escritos por enquanto para tjsp e tjrj.",
+                "tribunal_sem_leitor_de_avisos",
+                "Para outro tribunal, confira o site dele; nao conclua nada.")
+        except avisos.AvisoIlegivel as exc:
+            return _erro(str(exc), "aviso_ilegivel",
+                         "Nao conclua que nao houve aviso; confira no endereco "
+                         "indicado.")
+        except Exception as exc:
+            return _tratar(exc)
 
     @mcp.tool(name="justica_identificar_tribunal", annotations=somente_leitura("Identificar tribunal"))
     async def justica_identificar_tribunal(params: NumeroInput) -> str:

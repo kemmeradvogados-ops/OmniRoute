@@ -225,3 +225,86 @@ def test_o_comando_nao_passa_pelo_preambulo_do_ambiente():
     isentos = inspect.getsource(cli.main).split(
         "if args.comando not in (", 1)[1].split("):", 1)[0]
     assert '"avisos"' in isentos, isentos[:300]
+
+
+# ======================================================= ferramenta do conector
+
+class _Conector:
+    """Captura as ferramentas registradas, para EXECUTA-LAS no teste em vez de
+    ler o codigo delas."""
+
+    def __init__(self):
+        self.ferramentas = {}
+
+    def tool(self, name=None, annotations=None, **_):
+        def registrar(funcao):
+            self.ferramentas[name] = funcao
+            return funcao
+        return registrar
+
+
+def _ferramenta():
+    from justica_mcp import tools
+
+    conector = _Conector()
+    tools.registrar(conector)
+    return conector.ferramentas["justica_avisos_do_tribunal"], tools.AvisosInput
+
+
+def _chamar(monkeypatch, **campos):
+    import asyncio
+    import json
+
+    ferramenta, entrada = _ferramenta()
+    return json.loads(asyncio.run(ferramenta(entrada(**campos))))
+
+
+def test_ferramenta_de_sao_paulo_devolve_fonte_oficial_e_o_limite(monkeypatch, comunicados):
+    monkeypatch.setattr(av, "ler_indisponibilidades_tjsp", lambda **k: comunicados)
+    r = _chamar(monkeypatch, tribunal="tjsp", de="01/10/2026", ate="31/10/2026")
+    assert r["fonte"] == av.FONTE_OFICIAL
+    assert r["limite"] == av.AVISO_LISTA_NAO_PROVA
+    assuntos = [c["assunto"] for c in r["comunicados"]]
+    assert any("SEVERA" in a for a in assuntos), assuntos
+    assert not any("SISTEMA EPROC" == a.split("DO ")[-1] for a in assuntos), assuntos
+
+
+def test_ferramenta_do_rio_nunca_sai_sem_o_aviso_de_fonte_informativa(monkeypatch):
+    """A GUARDA QUE IMPORTA NA FERRAMENTA: e por ela que o modelo le o Rio, e
+    o modelo so diz ao advogado o que vem escrito na resposta."""
+    import datetime as dt
+
+    monkeypatch.setattr(av, "ler_suspensoes_tjrj", lambda mes, ano, **k: {
+        "mes": mes, "ano": ano, "nucleos": [{}],
+        "calendarios": [{"tipo": "nucleo regional", "ano": ano, "url": "u",
+                         "atualizado": dt.date(2022, 10, 13),
+                         "desatualizado": True, "trecho": "x"}]})
+    r = _chamar(monkeypatch, tribunal="tjrj", mes=6, ano=2026)
+    assert r["fonte"] == av.FONTE_INFORMATIVA
+    assert r["aviso_da_fonte"] == av.AVISO_FONTE_INFORMATIVA
+    assert r["calendarios"][0]["desatualizado"] is True
+    assert "2022" in r["aviso_dos_nucleos"]
+
+
+def test_ferramenta_com_pagina_ilegivel_nao_diz_que_nao_houve(monkeypatch):
+    def ilegivel(**k):
+        raise av.AvisoIlegivel("NAO quer dizer que nao houve indisponibilidade")
+
+    monkeypatch.setattr(av, "ler_indisponibilidades_tjsp", ilegivel)
+    r = _chamar(monkeypatch, tribunal="tjsp")
+    assert r["codigo"] == "aviso_ilegivel", r
+    assert "Nao conclua" in r["sugestao"], r
+
+
+def test_ferramenta_recusa_data_mal_escrita_sem_abrir_nada(monkeypatch):
+    def nao_devia_ler(**k):
+        raise AssertionError("leu a pagina com data invalida")
+
+    monkeypatch.setattr(av, "ler_indisponibilidades_tjsp", nao_devia_ler)
+    r = _chamar(monkeypatch, tribunal="tjsp", de="2026-10-01")
+    assert r["codigo"] == "data_invalida", r
+
+
+def test_ferramenta_recusa_tribunal_sem_leitor(monkeypatch):
+    r = _chamar(monkeypatch, tribunal="tjmg")
+    assert r["codigo"] == "tribunal_sem_leitor_de_avisos", r

@@ -136,6 +136,10 @@
     {
       "name": "justica_processos_guardados",
       "description": "Os processos que já existem na pasta, do mais recente ao mais antigo, com tamanho e folhas."
+    },
+    {
+      "name": "justica_avisos_do_tribunal",
+      "description": "Avisos que mexem em prazo, sem login e sem gastar tentativa: indisponibilidade de sistemas do Tribunal de Justica de Sao Paulo (fonte oficial) e suspensao de prazos do Tribunal de Justica do Rio de Janeiro (fonte informativa, que o tribunal declara nao substituir a publicacao oficial). Informa a data de atualizacao de cada calendario. Lista vazia NAO prova que nao houve aviso."
     }
   ],
   "compatibility": {

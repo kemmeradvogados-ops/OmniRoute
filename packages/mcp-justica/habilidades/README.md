@@ -15,6 +15,12 @@ recusas são corretas.
 | `acesso-eproc` | eproc | não | sim, código do autenticador |
 | `eproc-acesso-integra` | eproc | não se aplica | é o próprio procedimento do código |
 
+E uma habilidade que não é de portal:
+
+| Habilidade | Para quê |
+| --- | --- |
+| `avisos-e-prazos` | indisponibilidade de sistemas em São Paulo (fonte oficial) e suspensão de prazos no Rio de Janeiro (fonte informativa), antes de concluir qualquer prazo |
+
 A coluna da verificação em duas etapas não é opinião: ela repete o que foi lido
 na tela real de cada portal, nas datas registradas dentro de cada habilidade, e
 o teste `tests/test_habilidades.py` falha se o texto e o código discordarem.
