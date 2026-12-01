@@ -386,6 +386,83 @@ assistir a um e confirmar um procedimento na tela do portal, aí sim aquilo vira
 medição, com data, e pode entrar na habilidade do portal como qualquer outra
 coisa medida.
 
+## 4-C. O que o lote 1 dos vídeos trouxe
+
+Recebido em 1º de dezembro de 2026: 38 vídeos assistidos, 16 de fonte oficial
+(tribunais, Conselho Nacional de Justiça e Ordem dos Advogados do Brasil),
+cobrindo Rio de Janeiro, São Paulo, 2ª Região, Processo Judicial Eletrônico e
+Jus.br. Nada daqui entra em habilidade antes de ser conferido na tela. Abaixo,
+o que pesa para a extensão, com o peso de cada fonte.
+
+### Confirma o que já tínhamos
+
+- No eproc do Rio, "acesso integral" pede o código do autenticador (aula da
+  Mentoria da seccional do Rio de Janeiro da Ordem). É o que a habilidade
+  `eproc-acesso-integra` e o código da extensão já fazem.
+- No eproc, a tela do processo tem o botão "Download Completo" (vídeo oficial
+  da 2ª Região, texto de tela). É o caminho que o download da extensão usa.
+- O Jus.br exige login, com gov.br nível Ouro ou certificado (vídeo oficial do
+  Conselho Nacional de Justiça). Bate com a medição de 1º de dezembro.
+
+### Corrigiu uma afirmação nossa
+
+A habilidade do eproc dizia que a verificação humana "fica na consulta
+pública" e que o acesso autenticado "não passa por ela". O histórico do próprio
+código desmentia: na 2ª Região o desafio apareceu no caminho da autenticação.
+Corrigido no mesmo dia, com guarda. A afirmação também foi restrita ao
+tribunal onde foi medida, porque um vídeo mostra a consulta pública do eproc
+de São Paulo sem login.
+
+### Muda o desenho
+
+1. **Gerar guia no eproc de São Paulo lança movimentação no processo**
+   (vídeo particular de outubro de 2026; o autor não gerou a guia por isso)
+   [Não verificado]. Se confirmado, emitir guia deixa de ser ação sem efeito e
+   passa a pedir confirmação do advogado, como o protocolo. Há vídeos oficiais
+   de custas no site do tribunal para conferir.
+2. **O cadastro do eproc estadual do Rio é separado do federal; o login federal
+   é recusado** (subseção da Ordem e Mentoria). E cada tribunal com eproc pede
+   o seu próprio registro no aplicativo autenticador. Já no Processo Judicial
+   Eletrônico o código seria um só para todos os tribunais (vídeo particular,
+   demonstrado em três tribunais) [Não verificado].
+3. **Código recusado costuma ser relógio errado** (vídeo oficial da Justiça
+   Federal de Santa Catarina, texto de tela). A extensão gera o código pelo
+   cofre, no computador do escritório: relógio adiantado ou atrasado ali vira
+   código inválido e tentativa gasta. Entra na saúde da credencial.
+4. **"Não usar 2FA neste dispositivo e navegador"** é opção oficial do eproc
+   (texto de tela, Justiça Federal de Santa Catarina). Com o perfil
+   persistente, pouparia o pedido de código. É troca de segurança por
+   comodidade, e a decisão é do advogado.
+5. **Limites de arquivo**: 2ª Região, PDF e JPG até 10 MB, nome sem hífen,
+   sublinhado ou espaço, e áudio e vídeo só juntados por servidor no tribunal
+   (vídeo oficial, texto de tela); Rio, PDF até 11 MB e áudio e vídeo até
+   70 MB (Mentoria); Jus.br, arquivo principal obrigatoriamente em PDF/A
+   (vídeo oficial). São as primeiras regras da conferência do arquivo antes do
+   protocolo.
+6. **Comprovante de protocolo muda por sistema**: no e-SAJ, recibo em PDF; no
+   Jus.br, "Baixar protocolo"; no eproc do Rio, segundo a Mentoria, não há
+   certidão de protocolo e o comprovante é o evento [Não verificado].
+7. **Painel do eproc de São Paulo, com os nomes da tela** (vídeo oficial em
+   ambiente de homologação): quadro "Citações/Intimações", abas "SP", "TJSP",
+   "CR" e "EF", linhas "Processos com prazo em aberto" e "Processos com prazo
+   vencendo hoje", colunas "Início Prazo" e "Final Prazo". É o ponto de partida
+   do painel de intimações.
+8. **"Paradas do Sistema"** está no menu do eproc do Rio, de São Paulo e da
+   2ª Região. É o candidato mais forte para onde o Rio publica a
+   indisponibilidade de sistemas, que a varredura não achou.
+
+### Roteiro de medição, pela ordem combinada
+
+- **Saúde da credencial:** relógio do computador antes de qualquer código;
+  um segredo de autenticador por tribunal com eproc; validade do certificado.
+- **Painel de intimações:** São Paulo já tem os nomes da tela; medir o Rio e a
+  2ª Região.
+- **Guias:** confirmar no vídeo oficial de São Paulo se gerar guia movimenta o
+  processo; medir a GRERJ do Rio, que se emite sem login.
+- **Protocolo:** conferência do arquivo pelos limites acima, e comprovante por
+  sistema.
+- **Indisponibilidade do Rio:** procurar "Paradas do Sistema".
+
 ## 5. Dá para montar habilidade dos outros tribunais agora?
 
 **Não, não com o padrão das quatro que existem.** O que elas afirmam foi lido

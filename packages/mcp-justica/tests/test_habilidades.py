@@ -155,7 +155,7 @@ def test_so_o_eproc_e_anunciado_sem_consulta_gratuita():
         "mudar junto", gratuitos)
 
     eproc = (PASTA / "acesso-eproc" / "SKILL.md").read_text(encoding="utf-8")
-    assert "não está escrita na extensão, e não será" in eproc, (
+    assert "não está escrita na extensão, e não será enquanto houver verificação humana" in eproc, (
         "a habilidade do eproc deixou de avisar que ali nao ha caminho "
         "gratuito")
     assert "Cloudflare" in eproc, (
@@ -239,3 +239,23 @@ def test_o_que_a_habilidade_de_avisos_afirma_e_verdade(capsys):
         "a habilidade diz que os demais tribunais nao estao cobertos, e o "
         "codigo passou a responder por um deles")
     capsys.readouterr()
+
+
+def test_a_habilidade_do_eproc_nao_volta_a_dizer_que_a_autenticacao_escapa_do_desafio():
+    """Erro meu, corrigido no mesmo dia em que foi escrito.
+
+    Escrevi que a verificacao humana "fica na consulta publica" e que o acesso
+    autenticado "nao passa por ela". O proprio historico do codigo desmentia:
+    o commit do perfil persistente, de 21/09/2026, registra que o desafio
+    reaparecia a cada execucao e custava uma tentativa da credencial. Dizer o
+    contrario ao advogado o faria achar que o perfil persistente e detalhe.
+    """
+    from justica_mcp import portal
+
+    eproc = (PASTA / "acesso-eproc" / "SKILL.md").read_text(encoding="utf-8")
+    assert "não passa por ela" not in eproc
+    assert "Ela não fica só na consulta pública" in eproc
+    # A medicao que sustenta a afirmacao continua no codigo.
+    assert any("cloudflare" in m for m in portal.MARCAS_DESAFIO)
+    # E a habilidade diz ONDE mediu, em vez de falar do eproc em geral.
+    assert "eproc da 2ª Região em 21 de setembro de 2026" in eproc

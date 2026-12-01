@@ -142,3 +142,162 @@ def test_sigla_do_titulo(titulo, sigla):
 
 def test_sem_arquivo_recusa():
     assert cpv.main([]) == 2
+
+
+# ===================================================== trechos reais do lote 1
+#
+# Recortados do arquivo da pesquisa entregue em 01/12/2026. Foi lendo este
+# formato real que tres defeitos do conferidor apareceram, antes de qualquer
+# lote passar por ele.
+
+LOTE_1 = """# Videos tutoriais
+## 2. Tribunal de Justiça de São Paulo: e-SAJ e eproc
+### 2.6 Painel do advogado: intimações, citações, prazos e expedientes
+#### Painel do Advogado (arquivo do tribunal)
+- Endereço: https://www.tjsp.jus.br/download/EPROC/ManuaisPublicoExterno/Videos/1-2-EPROC-ADV-PORTAL-Do-Painel-do-Advogado_16_12_2025-LEGENDADA.mp4
+- Canal, e se é oficial (sim ou não): Tribunal de Justiça de São Paulo. Oficial: sim.
+- Data de publicação (se anterior a 2025, avisar): 16 de dezembro de 2025
+- Sistema e grau mostrados na tela: eproc do Tribunal de Justiça de São Paulo.
+- Fala de verificação em duas etapas? Como? Não aparece nos quadros vistos.
+- Passos, numerados, com o minuto de cada um:
+  1. (0:12) Tela "Painel do Advogado".
+- Botões, menus, abas e campos citados, com o nome exato: "Painel do Advogado"
+- Endereços de página que aparecem na tela: A barra de endereços mostra um endereço do eproc de primeiro grau do tribunal, ilegível no tamanho capturado [Não verificado].
+- Observações e [Não verificado]: Transcrição: Transcrição indisponível (vídeo fora do YouTube).
+
+Localizados e não assistidos:
+- "Pós Cadastro no EPROC", canal Joyce Oliveira, https://www.youtube.com/watch?v=eLIgDMJXcCU
+- Vídeo oficial "Consulta Processual", fora do YouTube: https://www.tjsp.jus.br/Download/EPROC/ManuaisPublicoExterno/Videos/3.1-EPROC-CIDADAO-PORTAL-TJSP-Consulta-Processual_26.01.2026.mp4
+
+## 3. Tribunal Regional Federal da 2ª Região e Seção Judiciária do Rio de Janeiro: eproc
+### 3.2 Cadastro ou credenciamento do advogado
+#### Tutorial cadastramento de advogado
+- Endereço: https://static.trf2.jus.br/nas-internet/video/e-proc/cadastro-de-advogado.mp4
+- Canal, e se é oficial (sim ou não): Tribunal Regional Federal da 2ª Região. Oficial: sim.
+- Data de publicação (se anterior a 2025, avisar): Postado na página do tribunal em 8 de maio de 2025
+- Sistema e grau mostrados na tela: eproc da 2ª Região.
+- Fala de verificação em duas etapas? Como? Não aparece nos quadros vistos.
+- Passos, numerados, com o minuto de cada um:
+  1. (0:25) Texto: acesse https://eproc.trf2.jus.br/
+- Botões, menus, abas e campos citados, com o nome exato: "Salvar"
+- Endereços de página que aparecem na tela: https://eproc.trf2.jus.br/ ; https://eproc.jfrj.jus.br ; https://eproc.jfes.jus.br ; eproc@trf2.jus.br (todos escritos na tela)
+- Observações e [Não verificado]: Transcrição: Transcrição indisponível (vídeo fora do YouTube).
+
+## 1. Tribunal de Justiça do Rio de Janeiro: Portal de Serviços e eproc
+### 1.17 Acompanhamento automático: avisos por correio eletrônico, push
+#### Como utilizar o serviço PUSH no portal de serviços do TJRJ?
+- Endereço: https://www.youtube.com/watch?v=JMliI6HIwoI
+- Canal, e se é oficial (sim ou não): Direito na Prática. Oficial: não.
+- Data de publicação (se anterior a 2025, avisar): 17 de jan. de 2023. ATENÇÃO: vídeo anterior a 2025.
+- Sistema e grau mostrados na tela: Portal de Serviços do Tribunal de Justiça do Rio de Janeiro, serviço PUSH.
+- Fala de verificação em duas etapas? Como? Não fala (vídeo de 2023).
+- Passos, numerados, com o minuto de cada um:
+  1. (0:05) No site do tribunal, ir em "serviços".
+- Botões, menus, abas e campos citados, com o nome exato: "push"
+- Endereços de página que aparecem na tela: Nenhum endereço é falado.
+- Observações e [Não verificado]: Transcrição: legenda automática.
+
+Localizados e não assistidos:
+- Página "Vídeos Tutoriais" da plataforma +Acordo, no site do tribunal (tjrj.jus.br/advogado/servicos/mais-acordo/videos-tutoriais). Vista só no resultado de busca; a página não foi aberta. (fonte oficial)
+
+## 6. Referência: eproc de Santa Catarina (lista inicial)
+### 6.3 Login: usuário e senha, certificado digital, gov.br, Jus.br
+#### Jus Postulandi - Como acessar o sistema eproc
+- Endereço: https://www.youtube.com/watch?v=9464_ai50N4
+- Canal, e se é oficial (sim ou não): Tribunal de Justiça de Santa Catarina - TJSC. Oficial: sim.
+- Data de publicação (se anterior a 2025, avisar): 21 de set. de 2023. ATENÇÃO: vídeo anterior a 2025.
+- Sistema e grau mostrados na tela: eproc de primeiro grau do Tribunal de Justiça de Santa Catarina.
+- Fala de verificação em duas etapas? Como? Não fala (vídeo de 2023).
+- Passos, numerados, com o minuto de cada um:
+  1. (0:09) Acesso pelo link direto eproc1g.tjsc.jus.br ou pelo portal tjsc.jus.br.
+- Botões, menus, abas e campos citados, com o nome exato: "painel jus postulandi"
+- Endereços de página que aparecem na tela: eproc1g.tjsc.jus.br ; tjsc.jus.br (falados)
+- Observações e [Não verificado]: Transcrição: legenda automática.
+"""
+
+
+@pytest.fixture
+def lote1():
+    return cpv.conferir(LOTE_1)
+
+
+def test_arquivo_do_proprio_video_nao_vira_endereco_de_tela(lote1):
+    """Os videos oficiais de Sao Paulo e da 2a Regiao ficam fora do YouTube.
+    O endereco do proprio video e as listas de "nao assistidos" trazem
+    arquivos .mp4 do tribunal, e nada disso e tela de portal."""
+    tudo = lote1["medir"] + lote1["fora_do_mapa"] + [u for u, _ in lote1["recusados"]]
+    assert not any(".mp4" in u for u in tudo), tudo
+    assert not any("youtube" in u for u in tudo), tudo
+
+
+def test_pagina_citada_fora_do_campo_de_tela_nao_e_medida(lote1):
+    """O que distingue ler SO o campo: uma pagina do tribunal citada na lista
+    de nao assistidos, sem https, e que ninguem viu aberta. Ela nao e tela de
+    video nenhum, e nao pode virar endereco a medir."""
+    tudo = (lote1["medir"] + lote1["fora_do_mapa"]
+            + [u for u, _ in lote1["recusados"]]
+            + [u for _a, _b, u in lote1["vazamentos"]])
+    assert not any("mais-acordo" in u for u in tudo), tudo
+
+
+def test_endereco_escrito_em_passo_nao_e_o_campo_de_tela(lote1):
+    """O passo fala de https://eproc.trf2.jus.br/, mas o que vale e o campo
+    proprio. Aqui os dois coincidem; o teste e que o endereco entra UMA vez."""
+    trf2 = [p for p in lote1["medir"] if p.startswith("trf2=")]
+    assert trf2 == ["trf2=https://eproc.trf2.jus.br/"], lote1["medir"]
+
+
+def test_secoes_da_regiao_nao_sao_vazamento(lote1):
+    """A secao da 2a Regiao cobre o tribunal e as secoes judiciarias. O video
+    oficial mostra os tres enderecos como parte do mesmo acesso."""
+    assert lote1["vazamentos"] == [], lote1["vazamentos"]
+    assert "jfrj=https://eproc.jfrj.jus.br" in lote1["medir"], lote1["medir"]
+    assert "jfes=https://eproc.jfes.jus.br" in lote1["medir"], lote1["medir"]
+
+
+def test_correio_eletronico_nao_vira_endereco(lote1):
+    tudo = " ".join(lote1["medir"] + lote1["fora_do_mapa"])
+    assert "eproc@" not in tudo and "https://trf2.jus.br" not in tudo, tudo
+
+
+def test_endereco_sem_esquema_e_lido(lote1):
+    """O material escreve "eproc1g.tjsc.jus.br", sem https."""
+    assert "tjsc=https://eproc1g.tjsc.jus.br" in lote1["medir"], lote1["medir"]
+    assert "tjsc=https://tjsc.jus.br" in lote1["medir"], lote1["medir"]
+
+
+def test_campo_sem_endereco_nao_inventa_endereco(lote1):
+    """"A barra de enderecos mostra um endereco ilegivel" nao e endereco."""
+    assert not any(p.startswith("tjsp=") for p in lote1["medir"]), lote1["medir"]
+
+
+@pytest.mark.parametrize("titulo, esperadas", [
+    ("Tribunal Regional Federal da 2ª Região e Seção Judiciária do Rio de Janeiro: eproc",
+     {"trf2", "jfrj", "jfes"}),
+    ("Seção Judiciária do Espírito Santo", {"jfes"}),
+    ("Tribunal de Justiça de São Paulo: e-SAJ e eproc", {"tjsp"}),
+    ("Jus.br, consulta processual unificada", set()),
+])
+def test_siglas_que_o_titulo_cobre(titulo, esperadas):
+    assert cpv.siglas_do_titulo(titulo) == esperadas
+
+
+def test_linha_de_medicao_no_windows_traz_o_ambiente_virtual():
+    """O erro de 01/12/2026: `justica-portal` solto nao existe no PowerShell."""
+    linha = cpv.linha_de_medicao(["tjba=https://eproc1g.tjba.jus.br/x"], windows=True)
+    assert linha.startswith(".venv\\Scripts\\justica-portal mapear-tribunais"), linha
+    assert "--endereco tjba=https://eproc1g.tjba.jus.br/x" in linha
+
+
+def test_linha_de_medicao_nao_confirma_varredura_por_conta_propria():
+    """Confirmar varredura larga e ato de quem le o aviso, nao do script."""
+    linha = cpv.linha_de_medicao([f"tj{x}=https://a.tj{x}.jus.br" for x in "abcdefg"],
+                                 windows=True)
+    assert "--confirmo-varredura" not in linha
+
+
+@pytest.mark.parametrize("codificacao", ["utf-8", "utf-8-sig", "cp1252"])
+def test_arquivo_salvo_em_qualquer_codificacao_comum_e_lido(tmp_path, codificacao):
+    arq = tmp_path / "lote.md"
+    arq.write_text("## Tribunal de Justiça do Pará\n", encoding=codificacao)
+    assert cpv.ler_arquivo(arq).lstrip("﻿").startswith("## Tribunal de Justiça do Pará")

@@ -61,7 +61,26 @@ UF = {
     "tocantins": "to",
 }
 
-_URL = re.compile(r"https?://[^\s)\]>\"'`|,]+")
+# Secoes judiciarias de cada Tribunal Regional Federal. Uma secao que cobre o
+# tribunal cobre tambem as secoes da regiao: o video oficial da 2a Regiao, no
+# lote 1, mostra os enderecos do eproc do tribunal e das secoes do Rio de
+# Janeiro e do Espirito Santo como partes do mesmo acesso.
+REGIOES = {
+    "trf1": ("ac", "am", "ap", "ba", "df", "go", "ma", "mt", "pa", "pi",
+             "ro", "rr", "to"),
+    "trf2": ("rj", "es"),
+    "trf3": ("sp", "ms"),
+    "trf4": ("rs", "sc", "pr"),
+    "trf5": ("al", "ce", "pb", "pe", "rn", "se"),
+    "trf6": ("mg",),
+}
+
+_URL = re.compile(r"https?://[^\s)\]>\"'`|,;]+")
+# Endereco sem esquema, como o material escreve: "eproc1g.tjsc.jus.br". O
+# olhar para tras impede pegar pedaco de endereco ja lido e, sobretudo,
+# correio: "eproc@trf2.jus.br" nao e pagina.
+_HOST_SOLTO = re.compile(
+    r"(?<![@/.\w-])((?:[a-z0-9-]+\.)+jus\.br)(/[^\s)\]>\"'`|,;]*)?", re.I)
 _TITULO = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 _CAMPO = re.compile(r"^\s*[-*]\s*([^:]{2,80}):\s*(.*)$")
 
@@ -94,6 +113,29 @@ def sigla_do_titulo(titulo: str):
             if re.match(re.escape(nome) + r"\b", resto):
                 return "tjdft" if UF[nome] == "dft" else f"tj{UF[nome]}"
     return None
+
+
+def siglas_do_titulo(titulo: str) -> set:
+    """TODAS as siglas que o titulo declara cobrir.
+
+    Tribunal Regional Federal leva junto as secoes da regiao, e "Secao
+    Judiciaria do X" vale por si. Sem isto, a secao da 2a Regiao do lote 1
+    acusaria como vazamento os enderecos das proprias secoes da regiao.
+    """
+    t = sem_acento(titulo)
+    siglas = set()
+    principal = sigla_do_titulo(titulo)
+    if principal:
+        siglas.add(principal)
+        if principal in REGIOES:
+            siglas.update(f"jf{uf}" for uf in REGIOES[principal])
+    for m in re.finditer(r"secao judiciaria (?:do|da|de|dos|das)\s+(.+)", t):
+        resto = m.group(1)
+        for nome in sorted(UF, key=len, reverse=True):
+            if re.match(re.escape(nome) + r"\b", resto):
+                siglas.add("jfdf" if UF[nome] == "dft" else f"jf{UF[nome]}")
+                break
+    return siglas
 
 
 def sigla_do_endereco(url: str):
@@ -149,15 +191,49 @@ def campos_faltando(video: dict) -> list:
     return [c for c in CAMPOS_EXIGIDOS if not any(c in k for k in chaves)]
 
 
-def enderecos_na_tela(video: dict) -> list:
-    """Enderecos que NAO sao do proprio video: os que aparecem na tela."""
-    achados = []
-    for url in _URL.findall("\n".join(video["linhas"])):
-        url = url.rstrip(".;")
-        if "youtube.com" in url or "youtu.be" in url:
+def _trecho_do_campo_de_enderecos(video: dict) -> str:
+    """So o campo "Enderecos de pagina que aparecem na tela", com as linhas
+    que o continuam ate o proximo campo.
+
+    Ler o bloco inteiro estava errado, e o lote 1 mostrou por que: os videos
+    oficiais de Sao Paulo e da 2a Regiao ficam fora do YouTube, entao o campo
+    "Endereco" do proprio video e um arquivo do tribunal, e as listas de
+    "localizados e nao assistidos" tambem trazem arquivos. Nada disso e tela.
+    """
+    dentro, partes = False, []
+    for linha in video["linhas"]:
+        c = _CAMPO.match(linha)
+        if c:
+            if dentro:
+                break
+            if "enderecos de pagina" in sem_acento(c.group(1)):
+                dentro = True
+                partes.append(c.group(2))
             continue
+        if dentro:
+            if not linha.strip():
+                break
+            partes.append(linha)
+    return "\n".join(partes)
+
+
+def enderecos_na_tela(video: dict) -> list:
+    """Enderecos de pagina que o video mostra ou fala, normalizados em https."""
+    trecho = _trecho_do_campo_de_enderecos(video)
+    achados = []
+
+    def guardar(url):
+        url = url.rstrip(".;:)")
+        if "youtube.com" in url or "youtu.be" in url or url.endswith(".mp4"):
+            return
         if url not in achados:
             achados.append(url)
+
+    for url in _URL.findall(trecho):
+        guardar(url)
+    resto = _URL.sub(" ", trecho)
+    for m in _HOST_SOLTO.finditer(resto):
+        guardar("https://" + m.group(1).lower() + (m.group(2) or ""))
     return achados
 
 
@@ -185,14 +261,16 @@ def conferir(texto: str) -> dict:
         if "transcricao indisponivel" in sem_acento("\n".join(v["linhas"])):
             relatorio["sem_transcricao"] += 1
 
-        declarada = next((sigla_do_titulo(p) for p in reversed(v["pais"])
-                          if sigla_do_titulo(p)), None)
+        declaradas = next((siglas_do_titulo(p) for p in reversed(v["pais"])
+                           if siglas_do_titulo(p)), set())
         for url in enderecos_na_tela(v):
             sigla = sigla_do_endereco(url)
             if sigla is None:
                 relatorio["fora_do_mapa"].append(url)
                 continue
-            if declarada and sigla != declarada:
+            if declaradas and sigla not in declaradas:
+                declarada = sorted(declaradas)[0] if len(declaradas) == 1 else \
+                    "+".join(sorted(declaradas))
                 relatorio["vazamentos"].append((declarada, sigla, url))
                 continue
             motivo = mapa_nacional.endereco_recusado(sigla, url)
@@ -221,8 +299,38 @@ def imprimir(nome: str, r: dict) -> None:
         print(f"  [FORA DO MAPA] {url}")
     if r["medir"]:
         print("\n  Para medir da maquina do escritorio, sem gastar tentativa:")
-        print("  justica-portal mapear-tribunais --oculto "
-              + " ".join(f"--endereco {p}" for p in r["medir"]))
+        print("  " + linha_de_medicao(r["medir"]))
+        siglas = {p.split("=", 1)[0] for p in r["medir"]}
+        if len(siglas) > 5:
+            print(f"  Sao {len(siglas)} tribunais: o comando vai pedir "
+                  "--confirmo-varredura. Varredura larga ja fez tribunal "
+                  "bloquear o endereco de quem a rodou; decida antes de "
+                  "acrescentar.")
+
+
+def linha_de_medicao(pares: list, *, windows: bool = None) -> str:
+    """A linha pronta, COM o caminho do ambiente virtual no Windows.
+
+    Em 01/12/2026 o advogado colou `justica-portal ...` no PowerShell e o
+    comando nao foi reconhecido: no Windows ele mora em `.venv\\Scripts\\`.
+    O erro foi meu ao passar a instrucao, e este script nao vai repeti-lo.
+    """
+    import os
+
+    if windows is None:
+        windows = os.name == "nt"
+    comando = ".venv\\Scripts\\justica-portal" if windows else ".venv/bin/justica-portal"
+    return (f"{comando} mapear-tribunais --oculto "
+            + " ".join(f"--endereco {p}" for p in pares))
+
+
+def ler_arquivo(caminho: Path) -> str:
+    """UTF-8, com ou sem marca de inicio; e, se o arquivo foi salvo no padrao
+    antigo do Windows, a codificacao dele. Melhor ler que recusar por isso."""
+    try:
+        return caminho.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        return caminho.read_text(encoding="cp1252")
 
 
 def main(argv=None) -> int:
@@ -231,7 +339,7 @@ def main(argv=None) -> int:
         print("  Informe ao menos um arquivo da pesquisa.")
         return 2
     for nome in arquivos:
-        imprimir(nome, conferir(Path(nome).read_text(encoding="utf-8")))
+        imprimir(nome, conferir(ler_arquivo(Path(nome))))
     return 0
 
 

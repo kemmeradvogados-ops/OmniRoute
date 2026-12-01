@@ -11,7 +11,7 @@ Tudo o que está escrito abaixo foi lido na tela real, na data indicada.
 
 ## Neste portal não há consulta gratuita
 
-**A consulta pública do eproc não está escrita na extensão, e não será.** A tela pública do eproc traz verificação humana da Cloudflare.
+**A consulta pública do eproc não está escrita na extensão, e não será enquanto houver verificação humana nela.** A verificação humana da Cloudflare foi vista no eproc da 2ª Região em 21 de setembro de 2026. Nos demais tribunais que usam eproc ela não foi medida: um vídeo particular de setembro de 2026 mostra a consulta pública do eproc de São Paulo sem login [Não verificado].
 
 Nunca escreva, peça ou sugira código que resolva, contorne ou disfarce essa verificação. Isto não é limitação a contornar: é recusa deliberada da banca.
 
@@ -53,13 +53,13 @@ Abra o processo pela pesquisa rápida do próprio portal. Endereço montado à m
 
 ## A verificação humana, e o que se faz com ela
 
-A tela pública do eproc traz a verificação humana da Cloudflare, aquela caixa de "confirme que é humano". Duas coisas sobre ela, e as duas importam para o advogado.
+No eproc da 2ª Região apareceu a verificação humana da Cloudflare, aquela caixa de "confirme que é humano". Três coisas sobre ela, e as três importam para o advogado.
 
 **A resposta é de uma pessoa, e fica guardada.** Quem marca a caixa é o advogado, uma vez. A extensão guarda o perfil do navegador, então a liberação dada por ele não é jogada fora quando o programa fecha, exatamente como em qualquer navegador comum. Por isso, quando a verificação reaparecer, a primeira pergunta não é "a extensão quebrou", é "o perfil está sendo guardado". O comando de diagnóstico da extensão responde isso: ele diz se o perfil é persistente ou se a variável de ambiente que o torna descartável está ligada. Se a caixa volta a toda execução, quase sempre é essa variável ligada, ou a pasta de estado apontando para lugar que não sobrevive ao reinício.
 
 **O que a extensão não faz, e não fará.** Nenhum código da extensão resolve, contorna ou disfarça a verificação humana. Isso é recusa deliberada da banca, e não limitação a vencer. Guardar o perfil não é contornar nada: a prova de que é humano continua sendo dada por uma pessoa; o que muda é que ela não precisa repeti-la a cada vez. Se algum dia o perfil guardado não bastar, o caminho é a pessoa marcar a caixa de novo naquela sessão, nunca escrever algo que marque por ela.
 
-Lembre também, para não gastar esforço à toa: a verificação humana fica na consulta pública do eproc. O acesso autenticado à íntegra dos autos, que é o trabalho de verdade da banca, não passa por ela.
+**Ela não fica só na consulta pública.** Na 2ª Região ela apareceu no caminho da autenticação: antes do perfil persistente, reaparecia a cada execução e custava uma tentativa da credencial. É justamente por isso que o perfil persistente importa. Esta frase corrige outra, escrita em 1º de dezembro de 2026, que dizia o contrário sem ter medido.
 
 ## Uma tentativa por vez
 
