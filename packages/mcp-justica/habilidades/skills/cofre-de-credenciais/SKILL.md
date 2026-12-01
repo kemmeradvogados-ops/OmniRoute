@@ -24,6 +24,7 @@ Na pasta `packages\mcp-justica` da máquina do escritório. No Windows, o comand
 - **Ver o que está guardado, sem mostrar valor**: `.venv\Scripts\justica-credenciais listar`
 - **Gravar ou trocar**: `.venv\Scripts\justica-credenciais guardar --tribunal TJRJ --sistema eproc`. Para trocar só uma peça: `--so-login`, `--so-senha` ou `--so-semente`. Com `--janela`, a digitação é feita numa janela, e não no terminal. A senha é pedida duas vezes e não aparece na tela.
 - **Conferir a semente contra o aplicativo**: `.venv\Scripts\justica-credenciais testar --tribunal TJRJ --sistema eproc`. Mostra o código de agora e os vizinhos, e o horário da máquina. Se a semente for igual à de outro tribunal, ele avisa: pode ser normal (sistema nacional com um cadastro só, como o Processo Judicial Eletrônico do Rio e o da Justiça do Trabalho da 1ª Região) ou defeito (uma semente gravada por cima da outra). Quem sabe qual é o advogado, olhando se o aplicativo tem uma entrada ou duas.
+- **Conferir a saúde de todo o cofre**: `.venv\Scripts\justica-portal saude`, que aponta par incompleto, semente repetida e relógio fora de hora, sem autenticar em nada.
 - **Remover**: `.venv\Scripts\justica-credenciais remover --tribunal TJRJ --sistema eproc`, que pede confirmação digitando SIM. Com `--so-semente`, remove só a semente.
 - **Carregar da planilha da banca**: `.venv\Scripts\justica-credenciais importar --planilha` seguido do caminho do arquivo; com `--simular`, só mostra o que faria.
 

@@ -23,6 +23,7 @@ Ferramentas do conector:
 
 Comandos na máquina do escritório, pasta `packages\mcp-justica`, com o prefixo `.venv\Scripts\`:
 
+- `justica-portal saude`: cofre, sementes repetidas e relógio contra cada portal, sem autenticar.
 - `justica-portal ambiente`: onde o programa procura a configuração e o que achou.
 - `justica-portal sessao --tribunal TRF2 --sistema eproc`: se a sessão guardada ainda vale, sem gastar tentativa nem código.
 - `justica-portal ensaiar-login --tribunal TRF2 --sistema eproc`: abre a tela de entrada, preenche o formulário e confere, SEM clicar em Entrar. Diz qual tela apareceu.

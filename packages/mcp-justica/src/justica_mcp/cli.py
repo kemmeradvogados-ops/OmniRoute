@@ -139,6 +139,16 @@ def main(argv: list[str] | None = None) -> int:
     ca.add_argument("arquivos", nargs="+",
                     help="o primeiro e tratado como o arquivo principal")
 
+    sd = sub.add_parser(
+        "saude",
+        help="saude da credencial: cofre, semente repetida e relogio contra "
+             "cada portal, sem autenticar",
+    )
+    sd.add_argument("--sem-relogio", action="store_true", dest="sem_relogio",
+                    help="so o cofre, sem abrir a tela de entrada dos portais")
+    sd.add_argument("--visivel", action="store_true",
+                    help="mostra a janela do navegador ao medir o relogio")
+
     pn = sub.add_parser(
         "portas-nacionais",
         help="diz o que DataJud, Jus.br e o Diario Nacional respondem DAQUI",
@@ -504,7 +514,7 @@ def main(argv: list[str] | None = None) -> int:
         # escritorio nao configurou, e nao autentica em nenhum.
         if args.comando not in ("reconhecer", "mapear", "mapear-tribunais",
                                 "portas-nacionais", "avisos",
-                                "conferir-arquivos",
+                                "conferir-arquivos", "saude",
                                 "reindexar", "ambiente",
                                 "leituras", "sondar", "protocolo",
                                 "repor-config", "estrutura", "telas", "tela",
@@ -608,6 +618,11 @@ def main(argv: list[str] | None = None) -> int:
             return conferencia.conferir_do_terminal(
                 args.tribunal_da_conferencia, args.sistema_da_conferencia,
                 args.arquivos)
+        if args.comando == "saude":
+            from . import saude
+
+            return saude.saude_do_terminal(com_relogio=not args.sem_relogio,
+                                           oculto=not args.visivel)
         if args.comando == "portas-nacionais":
             from . import mapa_nacional
 

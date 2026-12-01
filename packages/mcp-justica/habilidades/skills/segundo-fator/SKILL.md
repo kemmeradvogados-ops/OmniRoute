@@ -21,6 +21,7 @@ Três fontes oficiais (Justiça Federal de Santa Catarina, 2ª Região e seccion
 - Desde a versão 0.12.0, antes de digitar a senha, a extensão compara o relógio do computador com o do servidor do tribunal e para, sem gastar tentativa, se a diferença chegar a 30 segundos. Se ela parar por isso, o remédio é acertar o horário do Windows.
 - Para separar semente errada de relógio errado sem abrir o portal: `.venv\Scripts\justica-credenciais testar --tribunal TJRJ --sistema eproc` (troque tribunal e sistema). Ele mostra o código de agora e os das janelas vizinhas. Mesmo código que o aplicativo: tudo certo. Código de outra linha: relógio. Nenhum: a semente guardada não é a do aplicativo.
 - Não peça ao advogado para colar o código na conversa: ele vale poucos segundos e não serve para nada depois.
+- Para conferir tudo de uma vez, antes de precisar: `.venv\Scripts\justica-portal saude`. Ele mostra os pares incompletos do cofre, as sementes repetidas entre tribunais e o relógio contra cada portal configurado, pela tela de entrada pública, sem autenticar. Com `--sem-relogio`, só o cofre.
 
 ## Como é em cada sistema
 
