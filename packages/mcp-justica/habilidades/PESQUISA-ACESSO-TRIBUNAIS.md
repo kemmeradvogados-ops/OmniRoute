@@ -208,6 +208,31 @@ o mapa não pode ser fechado daquela máquina.
 **Rode-o de uma máquina no Brasil.** É a única forma de a lista de não
 alcançados ter uma causa só.
 
+Ele também aceita endereços específicos, para medir os que a pesquisa de
+vídeos encontrar na tela dos tutoriais:
+
+```
+justica-portal mapear-tribunais --endereco tjal=https://endereco.tjal.jus.br/consulta
+```
+
+Duas travas valem para esses endereços, e nenhuma é detalhe. Só `https` e só
+domínio do Judiciário, porque o navegador que os abre é o do escritório, com
+perfil e sessão. E só o domínio **da própria sigla**: a busca de vídeos vazou
+entre estados, e um endereço de São Paulo anotado como de Tocantins viraria
+"Tocantins usa eproc" no mapa. Endereço recusado não abre nada, e o motivo sai
+por extenso.
+
+Os arquivos da pesquisa de vídeos passam antes pelo conferidor:
+
+```
+python scripts/conferir_pesquisa_videos.py videos-tribunais-parte-1.md
+```
+
+Ele aponta vídeo com campo faltando, conta quantos são oficiais, anteriores a
+2025 e sem transcrição, aponta como **vazamento** o endereço cujo domínio não
+bate com o tribunal da seção, e devolve a linha de comando pronta para medir os
+endereços bons, de graça, da máquina do escritório.
+
 Acima de cinco tribunais ele pede `--confirmo-varredura`, e a razão é dura:
 quem apanha do bloqueio não é um endereço qualquer, é o **do escritório**, o
 mesmo de onde se consulta processo todo dia. Pelo mesmo motivo ele não foi
@@ -279,6 +304,13 @@ lista de tribunais "não alcançados" da seção 4, portanto, **mistura duas cau
 diferentes**: tribunal cujo endereço foge do formato padrão, e tribunal que
 recusou esta sessão por vir de fora do Brasil. A varredura, como está, não
 separa as duas.
+
+**Atualização, ainda em 1º de dezembro: deixou de ser hipótese.** A consulta
+pública do Processo Judicial Eletrônico do Tribunal de Justiça do Espírito
+Santo, no endereço publicado na Carta de Serviços do próprio tribunal,
+respondeu 403 com o mesmo texto do Diário Nacional: a distribuição bloqueia
+acesso a partir do país desta máquina. Ou seja, **tribunal também recusa por
+país**, e não só o serviço nacional. Medido, e não deduzido.
 
 Consequência prática, e é a conclusão mais útil deste arquivo: **o mapa
 nacional deve ser fechado a partir de uma máquina no Brasil**, e não daqui. O

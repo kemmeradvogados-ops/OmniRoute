@@ -121,13 +121,86 @@ def siglas_do_grupo(nome: str) -> list:
     return list(GRUPOS.get((nome or "").lower().strip(), ()))
 
 
-def enderecos_do_tribunal(sigla: str) -> list:
-    """Os enderecos a tentar, na ordem, para esta sigla."""
+class EnderecoRecusado(ValueError):
+    """Endereco extra que a varredura nao abre, com o motivo por extenso."""
+
+
+def endereco_recusado(sigla: str, url: str) -> Optional[str]:
+    """Por que este endereco NAO pode ser aberto para esta sigla, ou None.
+
+    Enderecos extras chegam da pesquisa de videos, que e material de
+    terceiros. Duas regras, as duas com motivo medido:
+
+    1. So `https` e so dominio do proprio Judiciario, `.jus.br`. O navegador
+       que abre isto e o DO ESCRITORIO, com o perfil e a sessao dele; endereco
+       copiado de video nao pode leva-lo a um site qualquer.
+
+    2. O endereco tem de ser do DOMINIO DA PROPRIA SIGLA. Em 01/12/2026 a
+       busca de videos por tribunal VAZOU entre estados: o mesmo video do eproc
+       de Sao Paulo apareceu para Tocantins, Santa Catarina, Sergipe e Rio
+       Grande do Sul. Sem esta regra, um endereco de Sao Paulo anotado como de
+       Tocantins viraria "Tocantins usa eproc" no mapa. Todos os enderecos que
+       se identificaram na varredura obedecem a ela, inclusive os de nome
+       diferente, como `pje.cloud.tjpe.jus.br` e `eprocwebcon.tjsc.jus.br`.
+    """
+    from urllib.parse import urlsplit
+
+    s = (sigla or "").lower().strip()
+    try:
+        partes = urlsplit((url or "").strip())
+    except ValueError:
+        return "endereco ilegivel"
+    if partes.scheme != "https":
+        return "so endereco https e aceito"
+    host = (partes.hostname or "").lower()
+    if not (host == "jus.br" or host.endswith(".jus.br")):
+        return f"{host or 'sem dominio'} nao e dominio do Judiciario (.jus.br)"
+    dominio = f"{s}.jus.br"
+    if not (host == dominio or host.endswith("." + dominio)):
+        return (f"{host} nao e do dominio de {s.upper()} ({dominio}); "
+                "endereco de outro tribunal anotado no lugar errado")
+    return None
+
+
+def ler_enderecos_extras(pares: list) -> dict:
+    """`SIGLA=ENDERECO`, repetivel, em {sigla: [enderecos]}.
+
+    Recusa o lote inteiro no primeiro endereco ruim, dizendo qual e por que,
+    em vez de varrer metade e deixar o resto calado.
+    """
+    extras: dict = {}
+    for par in pares or []:
+        if "=" not in (par or ""):
+            raise EnderecoRecusado(
+                f"{par!r}: use SIGLA=ENDERECO, por exemplo "
+                "tjal=https://www2.tjal.jus.br/cpopg/open.do")
+        sigla, url = par.split("=", 1)
+        sigla, url = sigla.lower().strip(), url.strip()
+        motivo = endereco_recusado(sigla, url)
+        if motivo:
+            raise EnderecoRecusado(f"{sigla.upper()}: {motivo}")
+        extras.setdefault(sigla, [])
+        if url not in extras[sigla]:
+            extras[sigla].append(url)
+    return extras
+
+
+def enderecos_do_tribunal(sigla: str, extras=()) -> list:
+    """Os enderecos a tentar, na ordem, para esta sigla.
+
+    Os EXTRAS vem primeiro: sao evidencia especifica daquele tribunal, e os
+    formatos padrao sao so o que costuma funcionar. Quem os valida e
+    `ler_enderecos_extras`; aqui eles so entram na fila, sem duplicata.
+    """
     d = f"{(sigla or '').lower().strip()}.jus.br"
     formatos = list(FORMATOS_COMUNS)
     if (sigla or "").lower().startswith(("trt", "tst")):
         formatos.insert(0, FORMATO_DO_TRABALHO)
-    return [f.format(d=d) for f, _onde in formatos]
+    fila = []
+    for url in list(extras or ()) + [f.format(d=d) for f, _onde in formatos]:
+        if url not in fila:
+            fila.append(url)
+    return fila
 
 
 def sistema_do_endereco(url: str) -> Optional[str]:
@@ -214,7 +287,7 @@ def _medir_endereco(pagina: Any, url: str, segundos: int) -> dict:
 
 def varrer_um_tribunal(pagina: Any, sigla: str, *, segundos: int = 25,
                        pausa: float = PAUSA_ENTRE_ABERTURAS,
-                       dormir=time.sleep) -> dict:
+                       dormir=time.sleep, extras=()) -> dict:
     """Tenta os enderecos conhecidos ate a TELA SE IDENTIFICAR.
 
     Para no primeiro acerto, e abandona o tribunal na hora em que ele responde
@@ -223,7 +296,7 @@ def varrer_um_tribunal(pagina: Any, sigla: str, *, segundos: int = 25,
     01/12/2026.
     """
     ultima = {"recusa": SEM_RESPOSTA}
-    for i, url in enumerate(enderecos_do_tribunal(sigla)):
+    for i, url in enumerate(enderecos_do_tribunal(sigla, extras)):
         if i:
             dormir(pausa)
         lido = _medir_endereco(pagina, url, segundos)
@@ -278,7 +351,7 @@ TRIBUNAIS_SEM_CONFIRMAR = 5
 
 def mapear_tribunais(siglas: list, *, oculto: bool = True, segundos: int = 25,
                      pausa: float = PAUSA_ENTRE_ABERTURAS,
-                     confirmado: bool = False) -> int:
+                     confirmado: bool = False, extras: Optional[dict] = None) -> int:
     """O comando. Varre sequencialmente e imprime uma linha por tribunal.
 
     POR QUE PEDE CONFIRMACAO, e por que isto NAO e uma ferramenta do conector:
@@ -293,7 +366,14 @@ def mapear_tribunais(siglas: list, *, oculto: bool = True, segundos: int = 25,
     e nao algo que uma sessao de inteligencia artificial dispara sozinha por
     achar util. E por isso que ela ficou no terminal.
     """
-    alvos = [s for s in (siglas or []) if s]
+    extras = extras or {}
+    alvos = []
+    # Sigla que so veio por endereco extra tambem entra: passar o endereco ja
+    # diz qual tribunal se quer medir.
+    for s in list(siglas or []) + list(extras):
+        s = (s or "").lower().strip()
+        if s and s not in alvos:
+            alvos.append(s)
     if not alvos:
         print("  Informe ao menos um tribunal, por exemplo --tribunal tjba.")
         return 2
@@ -315,7 +395,8 @@ def mapear_tribunais(siglas: list, *, oculto: bool = True, segundos: int = 25,
     try:
         for sigla in alvos:
             achados[sigla] = varrer_um_tribunal(
-                pagina, sigla, segundos=segundos, pausa=pausa)
+                pagina, sigla, segundos=segundos, pausa=pausa,
+                extras=extras.get(sigla, ()))
             print(linha_do_relatorio(sigla, achados[sigla]))
     finally:
         sessao.close()

@@ -377,3 +377,114 @@ def test_o_comando_de_varredura_nao_e_ferramenta_do_conector():
     assert "mapear_tribunais" not in nomes, (
         "a varredura virou ferramenta do conector; ver o docstring de "
         "`mapear_tribunais` antes de fazer isso")
+
+
+# ============================================ enderecos vindos da pesquisa
+
+def test_endereco_extra_do_proprio_tribunal_e_aceito():
+    """Inclusive com nome de maquina diferente do padrao, como os que se
+    identificaram na varredura."""
+    assert mn.endereco_recusado(
+        "tjpe", "https://pje.cloud.tjpe.jus.br/1g/ConsultaPublica/x") is None
+    assert mn.endereco_recusado(
+        "tjsc", "https://eprocwebcon.tjsc.jus.br/consulta1g/x") is None
+
+
+def test_endereco_de_outro_tribunal_e_recusado():
+    """A GUARDA QUE IMPORTA NESTA SECAO.
+
+    A busca de videos VAZOU entre estados em 01/12/2026: o mesmo video do
+    eproc de Sao Paulo apareceu para Tocantins e outros tres. Endereco de Sao
+    Paulo anotado como de Tocantins viraria "Tocantins usa eproc" no mapa.
+    """
+    motivo = mn.endereco_recusado("tjto", "https://esaj.tjsp.jus.br/cpopg/open.do")
+    assert motivo and "outro tribunal" in motivo, motivo
+
+
+@pytest.mark.parametrize("url, frase", [
+    ("http://esaj.tjal.jus.br/cpopg/open.do", "https"),
+    ("https://www.youtube.com/watch?v=x", "nao e dominio do judiciario"),
+    ("https://tjal.jus.br.golpe.com/consulta", "nao e dominio do judiciario"),
+    ("https://tjal.jus.br@golpe.com/consulta", "nao e dominio do judiciario"),
+    ("https://xtjal.jus.br/consulta", "outro tribunal"),
+])
+def test_endereco_fora_do_judiciario_e_recusado(url, frase):
+    """O navegador que abre isto e o DO ESCRITORIO, com perfil e sessao.
+    Endereco copiado de video nao pode leva-lo a um site qualquer.
+
+    Confere a FRASE, e nao so que houve recusa: "nao e site do Judiciario"
+    (talvez golpe dentro de um video) e "endereco de outro tribunal" (anotacao
+    trocada) sao avisos diferentes para quem le. A primeira versao desta guarda
+    so exigia recusa, e por isso nao percebeu quando a trava do Judiciario foi
+    retirada: a do dominio da sigla recusava no lugar dela, com o motivo errado.
+    """
+    motivo = (mn.endereco_recusado("tjal", url) or "").lower()
+    assert frase in motivo, (url, motivo)
+
+
+def test_lote_com_um_endereco_ruim_e_recusado_inteiro():
+    with pytest.raises(mn.EnderecoRecusado) as erro:
+        mn.ler_enderecos_extras([
+            "tjba=https://eproc1g.tjba.jus.br/eproc/x",
+            "tjto=https://esaj.tjsp.jus.br/cpopg/open.do",
+        ])
+    assert "TJTO" in str(erro.value), erro.value
+
+
+def test_par_sem_igual_explica_a_forma_certa():
+    with pytest.raises(mn.EnderecoRecusado) as erro:
+        mn.ler_enderecos_extras(["https://esaj.tjal.jus.br/cpopg/open.do"])
+    assert "SIGLA=ENDERECO" in str(erro.value), erro.value
+
+
+def test_extras_vem_primeiro_e_sem_duplicata():
+    padrao = mn.enderecos_do_tribunal("tjal")
+    extra = "https://www2.tjal.jus.br/cpopg/open.do"
+    fila = mn.enderecos_do_tribunal("tjal", [extra, padrao[0]])
+    assert fila[0] == extra, fila[:2]
+    assert fila.count(padrao[0]) == 1, fila
+    assert len(fila) == len(padrao) + 1
+
+
+def test_extra_passa_pelas_mesmas_travas_da_varredura(monkeypatch):
+    """Endereco vindo de video nao ganha atalho: bloqueio nele abandona o
+    tribunal como em qualquer outro endereco."""
+    bloqueio = {"status": 403, "titulo": "Just a moment...", "campos": 0,
+                "corpo": "Performing security verification"}
+    telas = _Telas([bloqueio, ACHOU_ESAJ])
+    monkeypatch.setattr(mn, "_medir_endereco", telas)
+    extra = "https://www2.tjal.jus.br/cpopg/open.do"
+    achado = mn.varrer_um_tribunal(None, "tjal", dormir=lambda s: None,
+                                   extras=[extra])
+    assert telas.pedidos == [extra], telas.pedidos
+    assert achado["recusa"] == mn.BLOQUEIO_DO_PORTAL, achado
+
+
+def test_sigla_que_so_veio_por_endereco_entra_na_varredura(monkeypatch):
+    vistos = []
+
+    class _Nav:
+        def close(self):
+            pass
+
+    monkeypatch.setattr(mn, "_abrir_para_varredura", lambda oculto: (_Nav(), None))
+    monkeypatch.setattr(mn, "varrer_um_tribunal",
+                        lambda pagina, sigla, **k: vistos.append(
+                            (sigla, tuple(k.get("extras", ()))))
+                        or {"recusa": mn.SEM_RESPOSTA})
+    extra = "https://www2.tjal.jus.br/cpopg/open.do"
+    assert mn.mapear_tribunais([], extras={"tjal": [extra]}) == 0
+    assert vistos == [("tjal", (extra,))], vistos
+
+
+def test_o_comando_recusa_endereco_ruim_sem_abrir_nada(monkeypatch, capsys):
+    from justica_mcp import cli
+
+    def nao_devia_abrir(*a, **k):
+        raise AssertionError("abriu navegador com endereco recusado")
+
+    monkeypatch.setattr(mn, "_abrir_para_varredura", nao_devia_abrir)
+    codigo = cli.main(["mapear-tribunais", "--endereco",
+                       "tjto=https://esaj.tjsp.jus.br/cpopg/open.do"])
+    assert codigo == 2, codigo
+    assert "nada foi aberto" in capsys.readouterr().out.lower()

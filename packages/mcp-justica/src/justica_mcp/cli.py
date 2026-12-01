@@ -126,6 +126,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     mt.add_argument("--tribunal", action="append", dest="siglas", default=None,
                     help="sigla do dominio, por exemplo tjba; repetivel")
+    mt.add_argument("--endereco", action="append", dest="enderecos",
+                    default=None,
+                    help="SIGLA=ENDERECO, repetivel; so https e so o dominio "
+                         ".jus.br da propria sigla. Para medir enderecos "
+                         "achados na pesquisa de videos")
     mt.add_argument("--grupo", action="append", dest="grupos", default=None,
                     help="tj, trf, jf ou trt; repetivel")
     mt.add_argument("--oculto", action="store_true",
@@ -579,9 +584,15 @@ def main(argv: list[str] | None = None) -> int:
                           f"{', '.join(sorted(mapa_nacional.GRUPOS))}.")
                     return 2
                 alvos.extend(do_grupo)
+            try:
+                extras = mapa_nacional.ler_enderecos_extras(args.enderecos)
+            except mapa_nacional.EnderecoRecusado as recusa:
+                print(f"  Endereco recusado, nada foi aberto. {recusa}")
+                return 2
             return mapa_nacional.mapear_tribunais(
                 alvos, oculto=args.oculto, segundos=args.segundos,
-                pausa=args.pausa, confirmado=args.confirmo_varredura)
+                pausa=args.pausa, confirmado=args.confirmo_varredura,
+                extras=extras)
         if args.comando == "mapear":
             return portal.mapear(args.alvos, oculto=args.oculto, segundos=args.segundos)
         if args.comando == "sessao":
