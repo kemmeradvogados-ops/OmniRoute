@@ -301,3 +301,13 @@ def test_arquivo_salvo_em_qualquer_codificacao_comum_e_lido(tmp_path, codificaca
     arq = tmp_path / "lote.md"
     arq.write_text("## Tribunal de Justiça do Pará\n", encoding=codificacao)
     assert cpv.ler_arquivo(arq).lstrip("﻿").startswith("## Tribunal de Justiça do Pará")
+
+
+def test_arquivo_ausente_explica_sem_erro_tecnico(tmp_path, capsys):
+    """Visto em 01/12/2026 na maquina do escritorio: o lote ainda nao estava
+    salvo e o conferidor despejou um FileNotFoundError inteiro."""
+    ausente = tmp_path / "videos-tribunais-parte-2.md"
+    assert cpv.main([str(ausente)]) == 2
+    saida = capsys.readouterr().out
+    assert "Nao achei o arquivo" in saida
+    assert "LEIA-ME" in saida

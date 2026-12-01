@@ -338,6 +338,15 @@ def main(argv=None) -> int:
     if not arquivos:
         print("  Informe ao menos um arquivo da pesquisa.")
         return 2
+    faltando = [nome for nome in arquivos if not Path(nome).is_file()]
+    if faltando:
+        # Erro tecnico de arquivo ausente assusta e nao diz o que fazer. O caso
+        # comum e o lote salvo com outro nome ou noutra pasta.
+        for nome in faltando:
+            print(f"  Nao achei o arquivo {nome}.")
+        print("  Confira se o lote foi salvo nesta pasta e com este nome exato.")
+        print("  Os nomes esperados estao em docs/pesquisa/LEIA-ME.md.")
+        return 2
     for nome in arquivos:
         imprimir(nome, conferir(ler_arquivo(Path(nome))))
     return 0
