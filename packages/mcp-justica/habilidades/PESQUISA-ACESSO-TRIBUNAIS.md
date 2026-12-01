@@ -596,6 +596,55 @@ entra em habilidade antes de ser conferido na tela.
    2022). A extensão não assina em lote: cada protocolo é confirmado e
    assinado um a um pelo advogado.
 
+## 4-F. Manuais (fase 6 da pesquisa)
+
+Recebida em 1º de dezembro de 2026: 145 endereços de manuais, tutoriais e
+páginas de índice, localizados por busca e **nenhum aberto** pela pesquisa.
+Sem abrir, são só o lugar onde procurar. Abertos nesta sessão, no mesmo dia:
+
+### Manual do Domicílio Judicial Eletrônico
+
+Conselho Nacional de Justiça, 3ª edição, fevereiro de 2025, 96 páginas.
+
+1. A lista de comunicações mostra, **sem abrir nenhuma**, número do processo,
+   assunto, tipo (intimação, citação ou notificação), data final para ciência e
+   forma da ciência: "em curso", "ciente", "ciência automática", "cancelado" ou
+   "expirado". Há exportação da lista em CSV.
+2. "Ler inteiro teor" abre o documento **e registra a ciência**, com o
+   responsável, a data e a hora. Na pergunta 7 o manual responde que não é
+   possível conhecer o conteúdo sem dar ciência.
+3. Intimação não aberta em 10 dias recebe ciência automática; citação não aberta
+   em 3 dias expira (é como o manual escreve, sem dizer se os dias são úteis).
+4. A certidão de erro, para comunicação indisponível, não interrompe nem
+   suspende o prazo: cabe pedir ao juízo de origem.
+
+Para o painel de intimações: o Domicílio pode entrar como fonte de LISTA, e
+nunca de leitura. O botão "Ler inteiro teor" teria de entrar na trava de
+navegação antes de a extensão tocar nesse sistema; hoje ela não toca.
+
+### Tutorial de verificação em duas etapas da Justiça Federal da 2ª Região
+
+8 páginas, hospedado pela seccional do Rio de Janeiro da Ordem.
+
+1. Obrigatória para os usuários externos a partir de 27 de maio (o ano não
+   está no texto; a parte 2 dos vídeos traz 27 de maio de 2024).
+2. "Código de autenticação inválido" ou "não reconhecido": provável horário
+   errado no aparelho. Terceira fonte para a conferência do relógio.
+3. "Não usar o 2FA neste dispositivo e navegador" existe na tela do código.
+4. "Desativar 2FA" envia link por e-mail e só desativa depois do clique no
+   link. A trava de navegação da extensão já barra "desativar".
+5. O e-mail cadastrado não pode ser institucional.
+
+### Não abertos daqui
+
+- Os manuais do Tribunal de Justiça do Rio (verificação em duas etapas do
+  eproc, com "dispositivo de confiança" e "desativação"; peticionamento do
+  eproc; Processo Judicial Eletrônico do advogado, versão 1.4, com as abas
+  "Expedientes" e "Minhas Petições"; consulta da GRERJ) não baixaram: o site
+  do tribunal manda o certificado sem a cadeia completa, e esta sessão não
+  desliga a verificação. Precisam vir da máquina do escritório.
+- O manual do Portal de Serviços (Jus.br) respondeu 404 no endereço anotado.
+
 ## 5. Dá para montar habilidade dos outros tribunais agora?
 
 **Não, não com o padrão das quatro que existem.** O que elas afirmam foi lido
