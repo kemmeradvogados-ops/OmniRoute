@@ -114,6 +114,19 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--oculto", action="store_true")
     m.add_argument("--segundos", type=int, default=30)
 
+    av = sub.add_parser(
+        "avisos",
+        help="indisponibilidade (tjsp) e suspensao de prazos (tjrj), sem login",
+    )
+    av.add_argument("--tribunal", required=True, dest="tribunal_dos_avisos",
+                    help="tjsp ou tjrj")
+    av.add_argument("--de", default=None, help="DD/MM/AAAA, so tjsp")
+    av.add_argument("--ate", default=None, help="DD/MM/AAAA, so tjsp")
+    av.add_argument("--mes", type=int, default=None, help="1 a 12, so tjrj")
+    av.add_argument("--ano", type=int, default=None, help="so tjrj")
+    av.add_argument("--visivel", action="store_true",
+                    help="mostra a janela do navegador (tjrj)")
+
     pn = sub.add_parser(
         "portas-nacionais",
         help="diz o que DataJud, Jus.br e o Diario Nacional respondem DAQUI",
@@ -477,7 +490,7 @@ def main(argv: list[str] | None = None) -> int:
         # tribunal nem sistema do `.env`, porque varre tribunais que o
         # escritorio nao configurou, e nao autentica em nenhum.
         if args.comando not in ("reconhecer", "mapear", "mapear-tribunais",
-                                "portas-nacionais",
+                                "portas-nacionais", "avisos",
                                 "reindexar", "ambiente",
                                 "leituras", "sondar", "protocolo",
                                 "repor-config", "estrutura", "telas", "tela",
@@ -569,6 +582,12 @@ def main(argv: list[str] | None = None) -> int:
                 conferir_segundo_grau=args.conferir_segundo_grau,
                 confirmado=args.confirmado, oculto=args.oculto,
                 segundos=args.segundos)
+        if args.comando == "avisos":
+            from . import avisos
+
+            return avisos.avisos_do_terminal(
+                args.tribunal_dos_avisos, de=args.de, ate=args.ate,
+                mes=args.mes, ano=args.ano, oculto=not args.visivel)
         if args.comando == "portas-nacionais":
             from . import mapa_nacional
 
