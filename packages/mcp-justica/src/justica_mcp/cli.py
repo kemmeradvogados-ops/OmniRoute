@@ -114,6 +114,21 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--oculto", action="store_true")
     m.add_argument("--segundos", type=int, default=30)
 
+    mt = sub.add_parser(
+        "mapear-tribunais",
+        help="abre a TELA PUBLICA de cada tribunal e diz qual sistema esta la",
+    )
+    mt.add_argument("--tribunal", action="append", dest="siglas", default=None,
+                    help="sigla do dominio, por exemplo tjba; repetivel")
+    mt.add_argument("--grupo", action="append", dest="grupos", default=None,
+                    help="tj, trf, jf ou trt; repetivel")
+    mt.add_argument("--oculto", action="store_true",
+                    help="nao mostra a janela do navegador")
+    mt.add_argument("--segundos", type=int, default=25)
+    mt.add_argument("--pausa", type=float, default=2.5,
+                    help="segundos entre aberturas; baixar isto ja provocou "
+                         "bloqueio num tribunal")
+
     s = sub.add_parser(
         "sessao",
         help="diz se a sessao guardada ainda vale, sem gastar tentativa nem codigo",
@@ -443,7 +458,11 @@ def main(argv: list[str] | None = None) -> int:
         # `_do_ambiente` rodar aqui preencheria `args.url` com o endereco de
         # primeiro grau e criaria uma segunda fonte para a mesma decisao, que e
         # como nascem as divergencias.
-        if args.comando not in ("reconhecer", "mapear", "reindexar", "ambiente",
+        # `mapear-tribunais` entrou nesta lista em 01/12/2026: ele nao tem
+        # tribunal nem sistema do `.env`, porque varre tribunais que o
+        # escritorio nao configurou, e nao autentica em nenhum.
+        if args.comando not in ("reconhecer", "mapear", "mapear-tribunais",
+                                "reindexar", "ambiente",
                                 "leituras", "sondar", "protocolo",
                                 "repor-config", "estrutura", "telas", "tela",
                                 "pecas", "peca", "ler-peca",
@@ -534,6 +553,20 @@ def main(argv: list[str] | None = None) -> int:
                 conferir_segundo_grau=args.conferir_segundo_grau,
                 confirmado=args.confirmado, oculto=args.oculto,
                 segundos=args.segundos)
+        if args.comando == "mapear-tribunais":
+            from . import mapa_nacional
+
+            alvos = list(args.siglas or [])
+            for grupo in (args.grupos or []):
+                do_grupo = mapa_nacional.siglas_do_grupo(grupo)
+                if not do_grupo:
+                    print(f"  Grupo desconhecido: {grupo!r}. Ha "
+                          f"{', '.join(sorted(mapa_nacional.GRUPOS))}.")
+                    return 2
+                alvos.extend(do_grupo)
+            return mapa_nacional.mapear_tribunais(
+                alvos, oculto=args.oculto, segundos=args.segundos,
+                pausa=args.pausa)
         if args.comando == "mapear":
             return portal.mapear(args.alvos, oculto=args.oculto, segundos=args.segundos)
         if args.comando == "sessao":

@@ -1,0 +1,281 @@
+"""Qual sistema esta na TELA PUBLICA de cada tribunal do pais.
+
+Por que este modulo existe, escrito em 01/12/2026:
+
+O advogado pediu para fechar o mapa dos tribunais do pais pelas telas publicas,
+e nao por lista de terceiro. A varredura foi feita de uma maquina FORA DO
+BRASIL, e isso estragou a leitura do resultado de um jeito que so apareceu
+depois: a interface do Diario de Justica Eletronico Nacional respondeu 403
+dizendo, com todas as letras, que bloqueia acesso a partir daquele pais.
+
+A partir dali, "nao respondeu" deixou de ter uma causa so. Pode ser endereco
+fora do formato padrao, pode ser recusa por pais de origem, e a varredura,
+como estava, nao separava as duas. Conclusao que vale mais que o mapa: a
+medicao precisa rodar na maquina do escritorio, no Brasil.
+
+Entao a varredura virou COMANDO, em vez de script de uma sessao so. O que este
+modulo faz e separar as causas e dizer qual e qual.
+
+DUAS LICOES DE CAMPO ESTAO CODIFICADAS AQUI, e nao sao detalhe:
+
+  1. O Tribunal de Justica de Santa Catarina BLOQUEOU a varredura, com a tela
+     "Verificacao de seguranca do portal institucional", dizendo ter detectado
+     muitas tentativas consecutivas em curto espaco de tempo. Foi a propria
+     varredura que provocou isso, por tentar varios enderecos em paralelo.
+     Entao aqui nao ha paralelismo, ha pausa entre aberturas, para-se no
+     primeiro acerto, e tribunal que responde com tela de bloqueio e ABANDONADO
+     na hora, sem mais nenhuma tentativa.
+
+  2. Os formatos de endereco nao sao palpite. Cada um da lista respondeu, em
+     algum tribunal, com formulario de busca ou com titulo que nomeia o
+     sistema. O comentario de cada linha diz onde foi visto.
+"""
+
+from __future__ import annotations
+
+import time
+from typing import Any, Optional
+
+# Formato de endereco -> tribunal onde ele foi CONFIRMADO em 30/11 ou
+# 01/12/2026. A ordem e por quantas vezes respondeu, do mais comum ao menos.
+FORMATOS_COMUNS = (
+    ("https://pje.{d}/1g/ConsultaPublica/listView.seam", "Roraima"),
+    ("https://esaj.{d}/cpopg/open.do", "Sao Paulo, Ceara, Acre"),
+    ("https://eproc1g.{d}/eproc/externo_controlador.php"
+     "?acao=processo_consulta_publica", "Bahia"),
+    ("https://projudi.{d}/projudi/", "Maranhao"),
+    ("https://pje.cloud.{d}/1g/ConsultaPublica/listView.seam", "Pernambuco"),
+    ("https://pje-consultapublica.{d}/", "Distrito Federal e Territorios"),
+    ("https://consultapublica.{d}/pje/ConsultaPublica/listView.seam", "Paraiba"),
+    ("https://eproc.{d}/eproc/externo_controlador.php"
+     "?acao=processo_consulta_publica", "Regiao Federal da 2a Regiao"),
+    ("https://eproc-consulta.{d}/eproc/externo_controlador.php"
+     "?acao=processo_consulta_publica", "Secao Judiciaria do Espirito Santo"),
+    ("https://eproc-consulta-publica-1g.{d}/eproc/externo_controlador.php"
+     "?acao=processo_consulta_publica", "Minas Gerais"),
+    ("https://pje1g-consultapublica.{d}/consultapublica/ConsultaPublica/",
+     "Regiao Federal da 1a Regiao"),
+    ("https://consulta.{d}/projudi_consulta/processo/consultaPublica.do",
+     "Parana"),
+    ("https://consultaprocessual.{d}/consulta-home", "Mato Grosso"),
+    ("https://pje.{d}/pje/ConsultaPublica/listView.seam", "Espirito Santo"),
+)
+
+# A Justica do Trabalho tem o seu, e ele vem primeiro para ela.
+FORMATO_DO_TRABALHO = ("https://pje.{d}/consultaprocessual/",
+                       "Regioes do Trabalho 11, 16, 18 e 24")
+
+# Titulos que NOMEIAM o sistema. Titulo que nomeia vale tanto quanto
+# formulario visivel: foi assim que a Justica do Trabalho entrou, porque la a
+# tela monta o formulario depois e a contagem de campos sai baixa.
+TITULOS_QUE_NOMEIAM = {
+    "eproc": (":: eproc", "eproc - consulta"),
+    "esaj": ("portal de servicos e-saj", "portal de serviços e-saj"),
+    "pje": ("processo judicial eletroni", "processo judicial eletrôni",
+            "consulta publica · processo", "consulta pública · processo",
+            "consulta processual - trt", "portal de consultas"),
+    "projudi": ("projudi", "processo virtual nacional"),
+}
+
+CAMPOS_DE_FORMULARIO = 3
+
+# Recusas, que sao coisas diferentes e NAO podem sair com o mesmo nome.
+BLOQUEIO_DO_PORTAL = "bloqueio-do-portal"
+RECUSA_POR_PAIS = "recusa-por-pais"
+SEM_RESPOSTA = "sem-resposta"
+NAO_IDENTIFICADO = "nao-identificado"
+
+# As formas de bloqueio JA VISTAS, cada uma num tribunal real em 01/12/2026.
+# "just a moment" e "attention required" sao as duas telas da Cloudflare, e
+# aparecem em momentos diferentes do mesmo bloqueio: a primeira enquanto ela
+# verifica, a segunda depois de ela decidir que nao passa.
+MARCAS_DE_BLOQUEIO = (
+    "verificacao de seguranca", "verificação de segurança",   # Santa Catarina
+    "pagina bloqueada", "página bloqueada",                   # Rondonia
+    "just a moment", "performing security verification",      # Paraiba
+    "attention required", "you have been blocked",            # Paraiba
+    "acesso foi bloqueado",
+)
+MARCAS_DE_PAIS = ("block access from your country",
+                  "blocked from your country")
+
+
+# Os grupos que o advogado pediu em 01/12/2026, para nao ter de digitar
+# sigla por sigla. Sao as siglas de dominio, que e o que a varredura usa.
+GRUPOS = {
+    "tj": ("tjac", "tjal", "tjap", "tjam", "tjba", "tjce", "tjdft", "tjes",
+           "tjgo", "tjma", "tjmt", "tjms", "tjmg", "tjpa", "tjpb", "tjpr",
+           "tjpe", "tjpi", "tjrj", "tjrn", "tjrs", "tjro", "tjrr", "tjsc",
+           "tjsp", "tjse", "tjto"),
+    "trf": ("trf1", "trf2", "trf3", "trf4", "trf5", "trf6"),
+    "jf": ("jfac", "jfal", "jfap", "jfam", "jfba", "jfce", "jfdf", "jfes",
+           "jfgo", "jfma", "jfmt", "jfms", "jfmg", "jfpa", "jfpb", "jfpr",
+           "jfpe", "jfpi", "jfrj", "jfrn", "jfrs", "jfro", "jfrr", "jfsc",
+           "jfsp", "jfse", "jfto"),
+    "trt": tuple(f"trt{n}" for n in range(1, 25)) + ("tst",),
+}
+
+
+def siglas_do_grupo(nome: str) -> list:
+    """As siglas de um grupo, ou vazio quando o grupo nao existe."""
+    return list(GRUPOS.get((nome or "").lower().strip(), ()))
+
+
+def enderecos_do_tribunal(sigla: str) -> list:
+    """Os enderecos a tentar, na ordem, para esta sigla."""
+    d = f"{(sigla or '').lower().strip()}.jus.br"
+    formatos = list(FORMATOS_COMUNS)
+    if (sigla or "").lower().startswith(("trt", "tst")):
+        formatos.insert(0, FORMATO_DO_TRABALHO)
+    return [f.format(d=d) for f, _onde in formatos]
+
+
+def sistema_do_endereco(url: str) -> Optional[str]:
+    """Qual sistema o ENDERECO sugere. Sugestao, e nao prova: quem prova e a
+    tela, por `classificar`."""
+    b = (url or "").lower()
+    if "projudi" in b:
+        return "projudi"
+    if "eproc" in b or "externo_controlador" in b:
+        return "eproc"
+    if "cpopg" in b or "cposg" in b or "esaj" in b:
+        return "esaj"
+    if "consultapublica" in b or "consultaprocessual" in b or "pje" in b:
+        return "pje"
+    return None
+
+
+def classificar(url: str, titulo: str, campos: int, *,
+                status: Optional[int] = None, corpo: str = "") -> dict:
+    """O que esta tela e: sistema identificado, ou qual recusa.
+
+    A ORDEM IMPORTA, e e a licao do dia: bloqueio e recusa por pais sao
+    conferidos ANTES de qualquer tentativa de identificar sistema. Uma tela de
+    bloqueio servida no endereco do eproc continua sendo bloqueio, e chama-la
+    de "eproc encontrado" seria o erro mais caro deste modulo.
+    """
+    t = (titulo or "").lower()
+    c = (corpo or "").lower()
+    if any(m in t or m in c for m in MARCAS_DE_PAIS):
+        return {"recusa": RECUSA_POR_PAIS}
+    if any(m in t or m in c for m in MARCAS_DE_BLOQUEIO):
+        return {"recusa": BLOQUEIO_DO_PORTAL}
+    if status != 200:
+        return {"recusa": SEM_RESPOSTA}
+    sistema = sistema_do_endereco(url)
+    if not sistema:
+        return {"recusa": NAO_IDENTIFICADO}
+    nomeia = any(m in t for m in TITULOS_QUE_NOMEIAM.get(sistema, ()))
+    if nomeia or (campos or 0) >= CAMPOS_DE_FORMULARIO:
+        return {"sistema": sistema, "firme": True,
+                "por": "titulo" if nomeia else "formulario"}
+    # Respondeu, mas nao se identificou. Indicio, e indicio nao entra no mapa.
+    return {"sistema": sistema, "firme": False, "recusa": NAO_IDENTIFICADO}
+
+
+def linha_do_relatorio(sigla: str, achado: dict) -> str:
+    """Uma linha por tribunal, dizendo o que foi e nao o que se imagina."""
+    if achado.get("firme"):
+        return (f"  {sigla.upper():8s} {achado['sistema']:8s} "
+                f"({achado['por']})  {achado.get('url', '')[:60]}")
+    recusa = achado.get("recusa", SEM_RESPOSTA)
+    explicacao = {
+        BLOQUEIO_DO_PORTAL: "o portal bloqueou a varredura; nao se insiste",
+        RECUSA_POR_PAIS: "o servico recusa o pais desta maquina",
+        SEM_RESPOSTA: "nenhum endereco conhecido respondeu",
+        NAO_IDENTIFICADO: "respondeu, mas a tela nao se identificou",
+    }[recusa]
+    return f"  {sigla.upper():8s} [{recusa.upper()}] {explicacao}"
+
+
+PAUSA_ENTRE_ABERTURAS = 2.5
+
+
+def _medir_endereco(pagina: Any, url: str, segundos: int) -> dict:
+    """Abre UM endereco e devolve o que a tela respondeu, sem interpretar."""
+    try:
+        resposta = pagina.goto(url, timeout=max(1, segundos) * 1000,
+                               wait_until="domcontentloaded")
+        pagina.wait_for_timeout(1400)
+        try:
+            corpo = (pagina.inner_text("body") or "")[:600]
+        except Exception:
+            corpo = ""
+        return {"status": resposta.status if resposta else None,
+                "final": pagina.url, "titulo": (pagina.title() or "")[:90],
+                "campos": pagina.locator("input:visible").count(),
+                "corpo": corpo}
+    except Exception as erro:
+        # Sem resposta NAO e o mesmo que recusa. Quem separa e `classificar`,
+        # e por isso aqui so se anota o que houve.
+        return {"status": None, "final": url, "titulo": "", "campos": 0,
+                "corpo": "", "falha": type(erro).__name__}
+
+
+def varrer_um_tribunal(pagina: Any, sigla: str, *, segundos: int = 25,
+                       pausa: float = PAUSA_ENTRE_ABERTURAS,
+                       dormir=time.sleep) -> dict:
+    """Tenta os enderecos conhecidos ate a TELA SE IDENTIFICAR.
+
+    Para no primeiro acerto, e abandona o tribunal na hora em que ele responde
+    com tela de bloqueio ou com recusa por pais. Insistir depois do bloqueio foi
+    exatamente o que custou o Tribunal de Justica de Santa Catarina em
+    01/12/2026.
+    """
+    ultima = {"recusa": SEM_RESPOSTA}
+    for i, url in enumerate(enderecos_do_tribunal(sigla)):
+        if i:
+            dormir(pausa)
+        lido = _medir_endereco(pagina, url, segundos)
+        achado = classificar(lido["final"], lido["titulo"], lido["campos"],
+                             status=lido["status"], corpo=lido["corpo"])
+        achado["url"] = lido["final"]
+        if achado.get("firme"):
+            return achado
+        if achado.get("recusa") in (BLOQUEIO_DO_PORTAL, RECUSA_POR_PAIS):
+            return achado
+        if achado.get("recusa") != SEM_RESPOSTA:
+            ultima = achado
+    return ultima
+
+
+def mapear_tribunais(siglas: list, *, oculto: bool = True, segundos: int = 25,
+                     pausa: float = PAUSA_ENTRE_ABERTURAS) -> int:
+    """O comando. Varre sequencialmente e imprime uma linha por tribunal."""
+    from playwright.sync_api import sync_playwright
+
+    import os
+
+    from .navegador import abrir_navegador
+
+    alvos = [s for s in (siglas or []) if s]
+    if not alvos:
+        print("  Informe ao menos um tribunal, por exemplo --tribunal tjba.")
+        return 2
+
+    print(f"  Varrendo {len(alvos)} tribunal(is), um de cada vez, com pausa de "
+          f"{pausa}s entre aberturas.")
+    print("  Nenhuma autenticacao, nenhum processo consultado: so a tela "
+          "publica.")
+    achados = {}
+    with sync_playwright() as p:
+        executavel = os.environ.get("JUSTICA_CHROMIUM") or None
+        navegador, pagina = abrir_navegador(p, oculto, executavel)
+        try:
+            for sigla in alvos:
+                achados[sigla] = varrer_um_tribunal(
+                    pagina, sigla, segundos=segundos, pausa=pausa)
+                print(linha_do_relatorio(sigla, achados[sigla]))
+        finally:
+            navegador.close()
+
+    firmes = [s for s, a in achados.items() if a.get("firme")]
+    por_pais = [s for s, a in achados.items()
+                if a.get("recusa") == RECUSA_POR_PAIS]
+    print(f"\n  Identificados: {len(firmes)} de {len(alvos)}.")
+    if por_pais:
+        print(f"  ATENCAO: {len(por_pais)} tribunal(is) recusaram por pais de "
+              "origem. Esta maquina provavelmente esta fora do Brasil, e o "
+              "mapa NAO pode ser fechado daqui: os que nao responderam ficam "
+              "sem causa unica. Rode este comando de uma maquina no Brasil.")
+    return 0

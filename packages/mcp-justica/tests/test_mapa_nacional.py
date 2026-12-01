@@ -1,0 +1,261 @@
+"""O mapa das telas publicas, e as duas licoes que custaram caro em 01/12/2026.
+
+A varredura nacional rodou de uma maquina FORA DO BRASIL. Duas coisas
+aconteceram, e as duas estao codificadas em `mapa_nacional.py`:
+
+  1. A interface do Diario de Justica Eletronico Nacional respondeu 403
+     dizendo que bloqueia acesso a partir daquele pais. A partir dali, "nao
+     respondeu" deixou de ter causa unica.
+  2. Dois tribunais, Santa Catarina e Paraiba, BLOQUEARAM a varredura. Foi ela
+     que provocou, por tentar varios enderecos em paralelo e sem pausa.
+
+As guardas abaixo existem para que nenhuma das duas volte em silencio.
+"""
+
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+
+import pytest
+from conftest import navegador_de_teste
+
+from justica_mcp import mapa_nacional as mn
+
+semNavegador = pytest.mark.skipif(
+    navegador_de_teste() is None, reason="sem Chromium instalado")
+
+
+# ================================================ o que a tela e, e nao parece
+
+def test_bloqueio_servido_no_endereco_do_eproc_nao_vira_eproc_encontrado():
+    """A GUARDA MAIS CARA DESTE ARQUIVO.
+
+    A tela de bloqueio chega no MESMO endereco onde o sistema estaria. Se a
+    identificacao olhasse o endereco antes do conteudo, o relatorio diria
+    "eproc encontrado" para um tribunal que na verdade fechou a porta, e o
+    escritorio iria procurar ali um processo que nao da para consultar.
+    """
+    achado = mn.classificar(
+        "https://eproc1g.tjxx.jus.br/eproc/externo_controlador.php",
+        "Just a moment...", 0, status=403,
+        corpo="Performing security verification")
+    assert achado.get("sistema") is None, achado
+    assert achado["recusa"] == mn.BLOQUEIO_DO_PORTAL, achado
+
+
+def test_recusa_por_pais_nao_se_confunde_com_bloqueio_do_portal():
+    """As duas chegam como 403 da mesma infraestrutura, e sao providencias
+    opostas: bloqueio quer dizer "espere e nao insista neste tribunal"; recusa
+    por pais quer dizer "esta maquina e que esta no lugar errado"."""
+    pais = mn.classificar(
+        "https://comunicaapi.pje.jus.br/api/v1/comunicacao", "ERROR", 0,
+        status=403,
+        corpo="The Amazon CloudFront distribution is configured to block "
+              "access from your country.")
+    assert pais["recusa"] == mn.RECUSA_POR_PAIS, pais
+
+    portal = mn.classificar("https://pje.tjxx.jus.br/1g/ConsultaPublica/x",
+                            "Attention Required! | Cloudflare", 0, status=403,
+                            corpo="Sorry, you have been blocked")
+    assert portal["recusa"] == mn.BLOQUEIO_DO_PORTAL, portal
+
+
+def test_titulo_que_nomeia_vale_mesmo_sem_formulario():
+    """A Justica do Trabalho entrou no mapa por aqui: a tela monta o
+    formulario depois, e a contagem de campos sai baixa."""
+    achado = mn.classificar("https://pje.trt18.jus.br/consultaprocessual/",
+                            "Portal de Consultas - TRT18", 1, status=200)
+    assert achado["firme"] and achado["sistema"] == "pje", achado
+    assert achado["por"] == "titulo"
+
+
+def test_formulario_vale_mesmo_sem_titulo_que_nomeie():
+    achado = mn.classificar("https://esaj.tjsp.jus.br/cpopg/open.do", "", 7,
+                            status=200)
+    assert achado["firme"] and achado["sistema"] == "esaj", achado
+    assert achado["por"] == "formulario"
+
+
+def test_indicio_nao_entra_como_firme():
+    """Respondeu 200 no endereco do sistema, sem formulario e sem titulo que
+    nomeie. Isso e indicio, e indicio no mapa vira numero inventado."""
+    achado = mn.classificar("https://pje.jfal.jus.br/1g/ConsultaPublica/x", "",
+                            1, status=200)
+    assert not achado.get("firme"), achado
+    assert achado["recusa"] == mn.NAO_IDENTIFICADO
+
+
+# ========================================================= o laco da varredura
+
+class _Telas:
+    """Responde no lugar do navegador, na ordem em que a varredura pedir."""
+
+    def __init__(self, respostas):
+        self.respostas = list(respostas)
+        self.pedidos = []
+
+    def __call__(self, pagina, url, segundos):
+        self.pedidos.append(url)
+        if self.respostas:
+            base = self.respostas.pop(0)
+        else:
+            base = {"status": None, "titulo": "", "campos": 0, "corpo": ""}
+        return dict(base, final=url)
+
+
+def _varrer(monkeypatch, respostas, sigla="tjxx"):
+    """Executa o laco DE VERDADE, trocando so a leitura da tela.
+
+    O que se quer conferir aqui e decisao e parada, nao leitura de navegador.
+    `_medir_endereco` e a unica parte que toca o navegador, e ela tem o seu
+    proprio teste, com Chromium de verdade, no fim deste arquivo.
+    """
+    telas = _Telas(respostas)
+    monkeypatch.setattr(mn, "_medir_endereco", telas)
+    dormidas = []
+    achado = mn.varrer_um_tribunal(None, sigla, dormir=dormidas.append)
+    return achado, telas.pedidos, dormidas
+
+
+SEM_RESPOSTA = {"status": None, "titulo": "", "campos": 0, "corpo": ""}
+ACHOU_ESAJ = {"status": 200, "titulo": "Portal de Servicos e-SAJ", "campos": 7,
+              "corpo": ""}
+
+
+def test_para_no_primeiro_acerto(monkeypatch):
+    """Continuar depois de achar custa aberturas que o tribunal conta, e foi
+    contagem de aberturas que gerou os dois bloqueios."""
+    achado, pedidos, _ = _varrer(monkeypatch, [SEM_RESPOSTA, ACHOU_ESAJ])
+    assert achado["firme"] and achado["sistema"] == "esaj", achado
+    assert len(pedidos) == 2, pedidos
+    assert len(pedidos) < len(mn.enderecos_do_tribunal("tjxx"))
+
+
+def test_bloqueio_abandona_o_tribunal_na_hora(monkeypatch):
+    """Insistir depois do bloqueio foi exatamente o que custou a Paraiba."""
+    bloqueio = {"status": 403, "titulo": "Just a moment...", "campos": 0,
+                "corpo": "Performing security verification"}
+    achado, pedidos, _ = _varrer(monkeypatch, [bloqueio, ACHOU_ESAJ])
+    assert achado["recusa"] == mn.BLOQUEIO_DO_PORTAL, achado
+    assert len(pedidos) == 1, (
+        "a varredura continuou tentando depois do bloqueio", pedidos)
+
+
+def test_recusa_por_pais_tambem_abandona_na_hora(monkeypatch):
+    pais = {"status": 403, "titulo": "ERROR", "campos": 0,
+            "corpo": "configured to block access from your country"}
+    achado, pedidos, _ = _varrer(monkeypatch, [pais, ACHOU_ESAJ])
+    assert achado["recusa"] == mn.RECUSA_POR_PAIS, achado
+    assert len(pedidos) == 1, pedidos
+
+
+def test_ha_pausa_entre_aberturas(monkeypatch):
+    """Sem pausa a varredura vira rajada, e rajada foi o que os dois tribunais
+    responderam bloqueando."""
+    achado, pedidos, dormidas = _varrer(
+        monkeypatch, [SEM_RESPOSTA, SEM_RESPOSTA, ACHOU_ESAJ])
+    assert len(pedidos) == 3
+    assert len(dormidas) == 2, (
+        "faltou pausa entre aberturas", dormidas)
+    assert all(d > 0 for d in dormidas), dormidas
+
+
+def test_sem_resposta_nenhuma_devolve_sem_resposta(monkeypatch):
+    achado, pedidos, _ = _varrer(monkeypatch, [])
+    assert achado["recusa"] == mn.SEM_RESPOSTA, achado
+    assert len(pedidos) == len(mn.enderecos_do_tribunal("tjxx"))
+
+
+# ================================================================ os enderecos
+
+def test_a_justica_do_trabalho_tenta_o_formato_dela_primeiro():
+    """Foi o unico formato que respondeu na Justica do Trabalho. Deixa-lo no
+    fim da fila faria cada tribunal do trabalho abrir treze telas antes da que
+    funciona, e abertura a mais foi o que gerou bloqueio."""
+    primeiro = mn.enderecos_do_tribunal("trt18")[0]
+    assert primeiro == "https://pje.trt18.jus.br/consultaprocessual/", primeiro
+    assert "consultaprocessual" not in mn.enderecos_do_tribunal("tjsp")[0]
+
+
+def test_os_grupos_cobrem_o_que_o_advogado_pediu():
+    assert len(mn.GRUPOS["tj"]) == 27, mn.GRUPOS["tj"]
+    assert len(mn.GRUPOS["trf"]) == 6
+    assert len(mn.GRUPOS["jf"]) == 27
+    assert len(mn.GRUPOS["trt"]) == 25, "24 regioes mais o Superior"
+    assert mn.siglas_do_grupo("nao-existe") == []
+
+
+def test_o_relatorio_distingue_as_recusas_em_palavras():
+    """Relatorio que diz so "falhou" faz o operador tratar coisas diferentes
+    do mesmo jeito."""
+    bloqueio = mn.linha_do_relatorio("tjsc", {"recusa": mn.BLOQUEIO_DO_PORTAL})
+    pais = mn.linha_do_relatorio("tjsc", {"recusa": mn.RECUSA_POR_PAIS})
+    assert "nao se insiste" in bloqueio, bloqueio
+    assert "pais desta maquina" in pais, pais
+    assert bloqueio != pais
+
+
+# =================================================== a leitura, com navegador
+
+_BLOQUEIO = (b'<!doctype html><meta charset="utf-8"><title>Just a moment...'
+             b'</title><p>Performing security verification</p>')
+
+
+class _Servidor:
+    def __init__(self, corpo):
+        class Tratador(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(corpo)))
+                self.end_headers()
+                self.wfile.write(corpo)
+
+        self._s = ThreadingHTTPServer(("127.0.0.1", 0), Tratador)
+        self.endereco = f"http://127.0.0.1:{self._s.server_address[1]}/"
+        Thread(target=self._s.serve_forever, daemon=True).start()
+
+    def parar(self):
+        self._s.shutdown()
+        self._s.server_close()
+
+
+@semNavegador
+def test_a_leitura_da_tela_traz_o_que_a_classificacao_precisa():
+    """Com navegador de verdade: `_medir_endereco` tem de devolver titulo E
+    corpo, porque a marca do bloqueio as vezes esta so num dos dois."""
+    from playwright.sync_api import sync_playwright
+
+    servidor = _Servidor(_BLOQUEIO)
+    try:
+        with sync_playwright() as p:
+            nav = p.chromium.launch(executable_path=navegador_de_teste(),
+                                    args=["--no-sandbox"])
+            pagina = nav.new_page()
+            lido = mn._medir_endereco(pagina, servidor.endereco, 20)
+            nav.close()
+    finally:
+        servidor.parar()
+
+    assert lido["status"] == 200, lido
+    assert "just a moment" in lido["titulo"].lower(), lido
+    assert "security verification" in lido["corpo"].lower(), lido
+
+    achado = mn.classificar(lido["final"], lido["titulo"], lido["campos"],
+                            status=lido["status"], corpo=lido["corpo"])
+    assert achado["recusa"] == mn.BLOQUEIO_DO_PORTAL, achado
+
+
+def test_o_comando_nao_passa_pelo_preambulo_do_ambiente():
+    """`mapear-tribunais` nao tem tribunal nem sistema do `.env`. Quando ele
+    passava pelo preambulo, o comando morria com erro interno antes de abrir
+    qualquer tela."""
+    import inspect
+
+    from justica_mcp import cli
+
+    fonte = inspect.getsource(cli.main)
+    isentos = fonte.split('if args.comando not in (', 1)[1].split("):", 1)[0]
+    assert '"mapear-tribunais"' in isentos, isentos[:300]

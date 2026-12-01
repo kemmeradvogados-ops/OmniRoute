@@ -185,6 +185,29 @@ provocou isso, por tentar vários endereços em paralelo. Não se deve insistir
 naquele tribunal, e a continuação da varredura precisa ser sequencial e com
 pausa, em vez de paralela.
 
+### O comando que fecha o resto
+
+A varredura deixou de ser script de uma sessão e virou comando da extensão:
+
+```
+justica-portal mapear-tribunais --grupo tj --oculto
+```
+
+Os grupos são `tj`, `trf`, `jf` e `trt`, e também se pode passar
+`--tribunal tjba` quantas vezes quiser. Ele abre só a tela pública, um
+tribunal de cada vez, com pausa entre aberturas, para no primeiro endereço em
+que a tela se identifica e abandona o tribunal que responder com tela de
+bloqueio. Nenhuma autenticação, nenhum processo consultado, nenhuma tentativa
+da credencial do escritório gasta.
+
+Três coisas que ele distingue, e que a varredura improvisada não distinguia:
+tribunal que bloqueou, serviço que recusa o país da máquina, e endereço que
+simplesmente não existe. Se aparecer recusa por país, ele avisa em voz alta que
+o mapa não pode ser fechado daquela máquina.
+
+**Rode-o de uma máquina no Brasil.** É a única forma de a lista de não
+alcançados ter uma causa só.
+
 ### Como fechar o resto
 
 Para cada tribunal que faltou, o caminho que funciona é o mesmo que achou o
