@@ -133,16 +133,21 @@ def saude_do_terminal(*, cofre: Any = None, pares: Optional[list] = None,
         print("\n  RELOGIO, contra o servidor de cada portal (tela de entrada, sem login)")
         if not configs:
             print("    Nenhum portal configurado no .env.")
+        fora_de_hora = False
         for m in medir_relogios(configs, oculto=oculto, abrir=abrir):
             rotulo = SITUACAO_DO_RELOGIO.get(m["situacao"], m["situacao"])
             if m["situacao"] in ("aviso", "recusa"):
                 problemas += 1
+                fora_de_hora = True
             detalhe = m.get("descricao") or m.get("motivo") or ""
             print(f"    {m['portal']:16s} {rotulo}: {detalhe}")
-        print()
-        for linha in relogio.ACERTAR_O_RELOGIO:
-            print(linha)
-        print("  A liberacao de dispositivo do eproc ('Nao usar o 2FA neste")
+        # So quando ha o que acertar. Na primeira medicao em campo, com os
+        # relogios certos, a instrucao aparecia mesmo assim e confundia.
+        if fora_de_hora:
+            print()
+            for linha in relogio.ACERTAR_O_RELOGIO:
+                print(linha)
+        print("\n  A liberacao de dispositivo do eproc ('Nao usar o 2FA neste")
         print("  dispositivo') nao e conferida aqui: ela so aparece no login.")
 
     print("\n  Resultado: " + ("nada a corrigir." if not problemas

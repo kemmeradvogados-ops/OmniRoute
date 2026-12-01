@@ -438,6 +438,14 @@ de São Paulo sem login.
    do tribunal e para, sem gastar tentativa, a partir de 30 segundos de
    diferença. Quantas janelas de 30 segundos cada portal aceita não foi
    medido.
+   Primeira medição em campo, no mesmo dia, pelo comando `saude` na máquina
+   do escritório: o servidor respondeu a hora em 7 dos 8 portais
+   configurados (Superior Tribunal de Justiça, eproc e Processo Judicial
+   Eletrônico do Rio, eproc e e-SAJ de São Paulo, 2ª Região e Justiça do
+   Trabalho da 1ª Região), com diferença de 0 a 1 segundo. No Portal de
+   Serviços do Rio não deu para medir [Inferência: a página inicial
+   redireciona para outro endereço, e o navegador barra a pergunta]; ali o
+   login segue sem a conferência, como antes.
 4. **"Não usar 2FA neste dispositivo e navegador"** é opção oficial do eproc
    (texto de tela, Justiça Federal de Santa Catarina). Com o perfil
    persistente, pouparia o pedido de código. É troca de segurança por

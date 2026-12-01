@@ -119,6 +119,11 @@ def descrever(conferencia: Conferencia) -> str:
     if conferencia.desvio is None:
         return "nao foi possivel medir o relogio contra o servidor do tribunal"
     segundos = round(abs(conferencia.desvio))
+    if segundos == 0:
+        # "0s adiantado" foi o que a primeira medicao em campo imprimiu, em
+        # 01/12/2026: verdade, e confuso. Abaixo de um segundo, bate.
+        return ("o relogio deste computador bate com o do servidor do tribunal "
+                "(diferenca abaixo de 1s)")
     lado = "atrasado" if conferencia.desvio > 0 else "adiantado"
     return (f"o relogio deste computador esta {segundos}s {lado} em relacao "
             f"ao servidor do tribunal")

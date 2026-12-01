@@ -140,3 +140,16 @@ def test_so_a_semente_repetida_ja_e_problema(capsys):
         cofre=_Cofre(iguais={"TRF2 / eproc", "TJRJ / eproc"}),
         pares=PARES, configs=[], com_relogio=False)
     assert codigo == 1
+
+
+def test_com_relogio_certo_nao_manda_acertar_o_horario(capsys):
+    """Primeira medicao em campo, 01/12/2026: relogios certos e, mesmo assim,
+    a instrucao de acertar o horario impressa no fim."""
+    pagina = _Pagina({"https://eproc.exemplo/a": SERVIDOR_MS + 300})
+    codigo = saude.saude_do_terminal(cofre=_Cofre(), pares=PARES,
+                                     configs=CONFIGS[:1], abrir=_abrir_com(pagina, []))
+    saida = capsys.readouterr().out
+    assert codigo == 0
+    assert "Sincronizar agora" not in saida
+    assert "bate com o do servidor" in saida
+    assert "0s adiantado" not in saida
