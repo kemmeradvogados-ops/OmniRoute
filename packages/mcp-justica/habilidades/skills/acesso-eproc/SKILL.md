@@ -5,7 +5,7 @@ description: Complemento da extensao-justica para o eproc (Justiça Federal da 2
 
 # eproc: acesso ao portal
 
-Use junto com a habilidade `extensao-justica`. Para o caso em que o processo abre sem liberar documentos, use também a habilidade `eproc-acesso-integra`.
+Use junto com a habilidade `extensao-justica`. Para o caso em que o processo abre sem liberar documentos, use também a habilidade `eproc-codigo-da-integra`.
 
 Tudo o que está escrito abaixo foi lido na tela real, na data indicada.
 
@@ -73,7 +73,7 @@ A credencial é única e a conta trava. Uma tentativa de autenticação por pedi
 
 ## Antes de concluir
 
-Nunca diga que o processo não tem determinada peça sem antes ter tentado o acesso à íntegra, pelo procedimento da habilidade `eproc-acesso-integra`. Documento que não aparece no eproc costuma ser falta de acesso aos autos, e não falta da peça.
+Nunca diga que o processo não tem determinada peça sem antes ter tentado o acesso à íntegra, pelo procedimento da habilidade `eproc-codigo-da-integra`. Documento que não aparece no eproc costuma ser falta de acesso aos autos, e não falta da peça.
 
 ## Estilo
 

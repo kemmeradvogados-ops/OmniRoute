@@ -20,7 +20,7 @@ instalada à parte. Estas a complementam.
 | `acesso-esaj` | e-SAJ | sim, nos dois graus | sim, token |
 | `acesso-portal-de-servicos` | Portal de Serviços do Tribunal de Justiça do Rio de Janeiro | sim | não |
 | `acesso-eproc` | eproc | não | sim, código do autenticador |
-| `eproc-acesso-integra` | eproc | não se aplica | é o próprio procedimento do código |
+| `eproc-codigo-da-integra` | eproc | não se aplica | é o próprio procedimento do código |
 | `acesso-stj` | Central do Processo Eletrônico do Superior Tribunal de Justiça | não se aplica | sim, desde 2026; a extensão ainda não a preenche |
 | `acesso-stf` | Peticionamento Eletrônico do Supremo Tribunal Federal | a extensão não opera | não medido |
 

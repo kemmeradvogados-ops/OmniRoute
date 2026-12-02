@@ -180,7 +180,7 @@ def test_o_que_a_habilidade_do_eproc_afirma_sobre_o_codigo_e_verdade():
 
     from justica_mcp import portal
 
-    caminho = PASTA / "eproc-acesso-integra" / "SKILL.md"
+    caminho = PASTA / "eproc-codigo-da-integra" / "SKILL.md"
     if not caminho.exists():
         pytest.skip("habilidade do eproc nao distribuida")
 
@@ -537,3 +537,18 @@ def test_a_tabela_de_limites_da_habilidade_bate_com_as_regras_do_codigo():
             assert f"{regra.max_arquivos - 1} anexos" in tabela, (tribunal, sistema)
         if regra.pdfa_obrigatorio:
             assert "PDF/A" in tabela
+
+
+# Habilidades que a organizacao ja instala por conta propria, vistas na lista
+# do escritorio em 01/12/2026. Nome igual no plugin faz as duas disputarem o
+# mesmo assunto: foi o caso da `eproc-acesso-integra`, renomeada em 02/12/2026.
+HABILIDADES_DA_ORGANIZACAO = {
+    "extensao-justica", "eproc-acesso-integra", "analise-processual",
+    "dossie-processual", "monitoramento-processual", "calculadora-prazos",
+    "kemmer-visual-law", "calculos-juridicos", "jurimetria",
+}
+
+
+def test_nenhuma_habilidade_do_plugin_repete_nome_da_organizacao():
+    do_plugin = {c.parent.name for c in _habilidades()}
+    assert not (do_plugin & HABILIDADES_DA_ORGANIZACAO), do_plugin & HABILIDADES_DA_ORGANIZACAO

@@ -398,7 +398,8 @@ o que pesa para a extensão, com o peso de cada fonte.
 
 - No eproc do Rio, "acesso integral" pede o código do autenticador (aula da
   Mentoria da seccional do Rio de Janeiro da Ordem). É o que a habilidade
-  `eproc-acesso-integra` e o código da extensão já fazem.
+  `eproc-codigo-da-integra` (chamada `eproc-acesso-integra` até 2 de dezembro
+  de 2026) e o código da extensão já fazem.
 - No eproc, a tela do processo tem o botão "Download Completo" (vídeo oficial
   da 2ª Região, texto de tela). É o caminho que o download da extensão usa.
 - O Jus.br exige login, com gov.br nível Ouro ou certificado (vídeo oficial do

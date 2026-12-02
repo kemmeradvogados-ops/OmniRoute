@@ -1,5 +1,5 @@
 ---
-name: eproc-acesso-integra
+name: eproc-codigo-da-integra
 description: Complemento da extensao-justica para o eproc. Use ao ler processo do eproc (pela extensão Justiça ou pelo Claude in Chrome) quando o processo abre sem liberar documentos; clicar em Acesso íntegra do processo e pedir ao advogado o código do autenticador.
 ---
 
