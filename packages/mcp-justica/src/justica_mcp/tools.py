@@ -245,6 +245,16 @@ class ConferirArquivosInput(BaseModel):
                      "O primeiro e tratado como o arquivo principal."))
 
 
+class CustasInput(BaseModel):
+    """Custas e guias de um tribunal. Local: sem portal, sem tentativa, sem calculo."""
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    tribunal: str = Field(..., description="Sigla: TJRJ, TJSP, TRF2, TRT1, STJ, STF, TJMG, TRF3...")
+    sistema: str = Field("", description="Opcional: eproc ou esaj (Sao Paulo tem os dois caminhos).")
+    data: Optional[str] = Field(
+        None, pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="AAAA-MM-DD da data de referencia; sem ela, hoje.")
+
+
 class AvisosInput(BaseModel):
     """Avisos que mexem em prazo. Leitura publica: sem login, sem tentativa."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
@@ -536,6 +546,30 @@ def registrar(mcp: Any) -> None:
         """
         from .conferencia import conferir
         return _json(conferir(params.tribunal, params.sistema, params.arquivos))
+
+    @mcp.tool(name="justica_custas_do_tribunal",
+              annotations=somente_leitura("Custas e guias do tribunal"))
+    async def justica_custas_do_tribunal(params: CustasInput) -> str:
+        """Onde e como a guia de custas anda em um tribunal, na data pedida.
+
+        Nao abre portal, nao gasta tentativa, NAO EMITE GUIA e NAO CALCULA.
+        Devolve, da pesquisa de custas de 07/12/2026: onde a guia se emite, se
+        ela nasce dentro do processo, se o sistema confirma o pagamento
+        sozinho, se e preciso juntar o comprovante, os atos de custas com o
+        endereco oficial, e os itens de tabela vigentes na data, cada um com a
+        marca de como a informacao chegou ("texto lido", "leitura automatica",
+        "nao verificado"). Item de marca fraca nao se apresenta como fato.
+
+        Valor com vigencia encerrada na data nao volta, e `avisos` diz isso;
+        regime que comeca depois da data vem em `a_partir_de`. O valor DEVIDO se
+        calcula fora daqui, com a tabela vigente. Gerar guia em alguns sistemas
+        lanca evento no processo: e ato do advogado.
+        """
+        from datetime import date as _date
+
+        from .custas import consultar
+        dia = _date.fromisoformat(params.data) if params.data else None
+        return _json(consultar(params.tribunal, params.sistema, dia))
 
     @mcp.tool(name="justica_avisos_do_tribunal",
               annotations=somente_leitura("Avisos que mexem em prazo"))

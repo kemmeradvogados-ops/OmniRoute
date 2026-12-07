@@ -127,6 +127,18 @@ def main(argv: list[str] | None = None) -> int:
     av.add_argument("--visivel", action="store_true",
                     help="mostra a janela do navegador (tjrj)")
 
+    cu = sub.add_parser(
+        "custas",
+        help="onde se emite a guia, atos e valores de tabela da pesquisa de "
+             "custas, por data; sem abrir portal e sem calcular",
+    )
+    cu.add_argument("--tribunal", required=True, dest="tribunal_das_custas",
+                    help="por exemplo TJRJ, TJSP, TRF2, TRT1, STJ")
+    cu.add_argument("--sistema", default="", dest="sistema_das_custas",
+                    help="por exemplo eproc ou esaj (Sao Paulo tem os dois)")
+    cu.add_argument("--data", default=None, dest="data_das_custas",
+                    help="AAAA-MM-DD; sem ela, hoje")
+
     ca = sub.add_parser(
         "conferir-arquivos",
         help="confere tamanho, formato, PDF/A e nome dos arquivos antes do "
@@ -514,7 +526,7 @@ def main(argv: list[str] | None = None) -> int:
         # escritorio nao configurou, e nao autentica em nenhum.
         if args.comando not in ("reconhecer", "mapear", "mapear-tribunais",
                                 "portas-nacionais", "avisos",
-                                "conferir-arquivos", "saude",
+                                "conferir-arquivos", "saude", "custas",
                                 "reindexar", "ambiente",
                                 "leituras", "sondar", "protocolo",
                                 "repor-config", "estrutura", "telas", "tela",
@@ -618,6 +630,12 @@ def main(argv: list[str] | None = None) -> int:
             return conferencia.conferir_do_terminal(
                 args.tribunal_da_conferencia, args.sistema_da_conferencia,
                 args.arquivos)
+        if args.comando == "custas":
+            from . import custas
+
+            return custas.custas_do_terminal(
+                args.tribunal_das_custas, args.sistema_das_custas,
+                args.data_das_custas)
         if args.comando == "saude":
             from . import saude
 

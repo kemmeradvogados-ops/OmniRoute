@@ -113,6 +113,20 @@ TERMOS_DE_RISCO = (
     "abrirprazo", "abrir-prazo",
     "lerinteiroteor", "ler-inteiro-teor",
     "renuncia", "renunciar",
+    # Quinta leva, da pesquisa de custas de 07/12/2026: gerar guia, em alguns
+    # sistemas, lanca evento no processo. No eproc de Sao Paulo, gerar a guia
+    # lanca "Link para pagamento" e, na inicial, "Juntada - Guia Gerada"
+    # (manual "Custas eproc: Advogados", de 01/09/2026); no eproc da Justica
+    # Federal, a guia da inicial e "juntada automaticamente ao processo"
+    # (manual de custas de 2019). Gerar guia e ato do advogado, e a extensao
+    # nao emite guia.
+    "gerarguia", "gerar-guia", "gerarcustas", "gerar-custas",
+    "gerargru", "gerar-gru", "novagru", "nova-gru",
+    "novacusta", "nova-custa", "emitirguia", "emitir-guia",
+    "guia-para-agravo", "guia-para-apelacao", "guia-para-recurso",
+    "vincularaoevento", "vincular-ao-evento",
+    "item-de-recolhimento", "incluir-conducao",
+    "custasfinais", "custas-finais",
 )
 
 # Baixar documento foi proibido em qualquer modo ate 21 de setembro de 2026,

@@ -1,6 +1,6 @@
 {
   "name": "justica-acesso-tribunais",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "Habilidades para usar a extensao Justica da Kemmer Advogados: acesso a cada portal medido em campo, ciencia e prazos, segundo fator, cofre de credenciais, diagnostico, atualizacao, conferencia antes do protocolo, guias, mapa de tribunais e pesquisa.",
   "author": {
     "name": "Kemmer Advogados"

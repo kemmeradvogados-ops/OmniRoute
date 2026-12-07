@@ -10,6 +10,7 @@ description: Como continuar a pesquisa sobre os portais dos tribunais (vídeos t
 - `habilidades/PESQUISA-ACESSO-TRIBUNAIS.md`: a memória da pesquisa, com o mapa nacional (seção 4), as sínteses dos vídeos (4-B a 4-E, 4-H) e dos manuais (4-F e 4-G).
 - `docs/pesquisa/fichas-manuais/`: uma ficha por manual lido, com a página de cada fato.
 - `docs/pesquisa/LEIA-ME.md`: onde salvar os lotes.
+- `docs/pesquisa/custas-tribunais-v3.2.md`: a pesquisa de custas (fase 7), que virou o módulo `src/justica_mcp/custas.py` e a ferramenta `justica_custas_do_tribunal`. Versão nova da pesquisa: atualizar as fichas e as datas de vigência no módulo, e rodar `tests/test_custas.py`.
 
 ## Regra de ouro
 
