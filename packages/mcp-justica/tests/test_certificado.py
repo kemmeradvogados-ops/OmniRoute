@@ -292,6 +292,7 @@ def test_origem_que_pede_sem_ter_entra_na_proxima_rodada(guarda, tmp_path):
                     perguntar=lambda _: "n", medicoes=[])
     assert r["origens_que_pediram_sem_ter"] == ["https://sso.exemplo.jus.br"]
     assert r["entrou_segundo_a_pessoa"] is False
+    assert r["pediu_segundo_fator"] is False
     mc.medir_um(_Config(), guarda, abrir=_abridor([], entregues),
                 perguntar=lambda _: "n", medicoes=[r])
     assert "https://sso.exemplo.jus.br" in [c["origin"] for c in entregues[1]]
@@ -336,7 +337,9 @@ def test_medicao_completa_grava_sem_senha_nem_numero(guarda, tmp_path, capsys):
     medicoes = json.loads(gravado)
     assert [(m["tribunal"], m["sistema"]) for m in medicoes] == [("TRF2", "eproc")]
     assert "Nao abra intimacao" in saida
-    assert "TRF2   eproc    ENTROU" in saida
+    assert "TRF2   eproc    ENTROU +2FA" in saida
+    assert medicoes[0]["pediu_segundo_fator"] is True
+    assert "Nao usar o 2FA neste dispositivo" in saida
 
 
 def test_comando_do_terminal_exige_confirmacao(capsys):

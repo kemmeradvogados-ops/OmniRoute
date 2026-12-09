@@ -223,11 +223,17 @@ def medir_um(config, guarda: GuardaDoCertificado, *, espera: int = ESPERA_PADRAO
     finally:
         fechar()
     resposta = (perguntar("  Entrou no portal com o certificado? [s/n]: ") or "").strip().lower()
+    # Primeira medicao em campo, 09/12/2026: o eproc do Tribunal de Justica
+    # do Rio aceitou o certificado e pediu o codigo do autenticador mesmo
+    # assim. Isso decide como a fase 2 entra, e nao pode depender da memoria.
+    segundo_fator = (perguntar("  O portal pediu codigo do autenticador (segundo "
+                               "fator)? [s/n]: ") or "").strip().lower()
     return {
         "tribunal": config.tribunal,
         "sistema": config.sistema,
         "quando": datetime.now().isoformat(timespec="minutes"),
         "entrou_segundo_a_pessoa": resposta.startswith("s"),
+        "pediu_segundo_fator": segundo_fator.startswith("s"),
         "mecanismo": observador.mecanismo(),
         "cliques": observador.cliques,
         "enderecos": observador.enderecos[:20],
@@ -243,7 +249,9 @@ INSTRUCAO = (
     "    1. clique na opcao de entrar com CERTIFICADO DIGITAL;",
     "    2. se aparecer janela de programa (PJeOffice, Web Signer) ou de escolha",
     "       de certificado, escolha o certificado do escritorio;",
-    "    3. ao ver a tela inicial do portal, FECHE A JANELA do navegador.",
+    "    3. se pedir o codigo do autenticador, digite o da conta do TITULAR do",
+    "       certificado; nunca marque 'Nao usar o 2FA neste dispositivo';",
+    "    4. ao ver a tela inicial do portal, FECHE A JANELA do navegador.",
     "  Nao abra intimacao, processo, nem clique em mais nada: o acesso fica",
     "  registrado em nome do titular do certificado. Se nao houver opcao de",
     "  certificado, feche a janela e responda 'n'.",
@@ -303,7 +311,9 @@ def medir_do_terminal(*, configs: Optional[list] = None, tribunal: str = "",
     print("\n  RESUMO")
     for r in resultados:
         marca = "ENTROU" if r["entrou_segundo_a_pessoa"] else "nao entrou"
-        print(f"    {r['tribunal']:6s} {r['sistema']:8s} {marca:10s} {r['mecanismo']}")
+        if r.get("pediu_segundo_fator"):
+            marca += " +2FA"
+        print(f"    {r['tribunal']:6s} {r['sistema']:8s} {marca:16s} {r['mecanismo']}")
     if any(r["origens_que_pediram_sem_ter"] for r in resultados):
         print("\n  Alguma origem pediu certificado e nao o tinha: ela entra na")
         print("  proxima rodada sozinha. Repita a medicao desse portal.")
@@ -314,6 +324,8 @@ def medir_do_terminal(*, configs: Optional[list] = None, tribunal: str = "",
 
 def _relatar(r: dict) -> None:
     print(f"    entrou (segundo voce): {'sim' if r['entrou_segundo_a_pessoa'] else 'nao'}")
+    print(f"    pediu segundo fator (segundo voce): "
+          f"{'sim' if r.get('pediu_segundo_fator') else 'nao'}")
     print(f"    mecanismo observado: {r['mecanismo']}")
     for d in r["cliques"][-5:]:
         alvo = f"#{d['id']}" if d.get("id") else d.get("tag", "")

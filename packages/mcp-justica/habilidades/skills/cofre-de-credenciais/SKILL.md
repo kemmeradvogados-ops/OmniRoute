@@ -45,6 +45,20 @@ O arquivo .pfx e a senha não se mandam ao Claude, nem anexados: o certificado �
 
 `justica-portal medir-certificado --confirmo-acesso-com-certificado` abre cada portal do `.env` num navegador visível, com o certificado oferecido. Quem clica é a pessoa, na opção de certificado; o programa só observa e anota o mecanismo (direto no navegador, programa local de assinatura como PJeOffice ou Web Signer, ou gov.br), o botão clicado e as origens que pediram certificado sem tê-lo. Depois de entrar, a pessoa fecha a janela, sem abrir intimação nem processo, e responde se entrou. O resultado fica em `medicoes-certificado.json`, na pasta de estado.
 
+Primeira medição em campo, 09/12/2026, oito portais:
+
+| Portal | Certificado | Como |
+| --- | --- | --- |
+| eproc da Justiça Federal da 2ª Região | entrou, e pediu o código do autenticador | direto no navegador |
+| eproc do Tribunal de Justiça do Rio | entrou, e pediu o código do autenticador | direto no navegador, por `certificado-eproc-sso.tjrj.jus.br` |
+| eproc do Tribunal de Justiça de São Paulo | entrou, e pediu o código do autenticador | direto no navegador, por `certificado-sso.tjsp.jus.br` |
+| Portal de Serviços do Tribunal de Justiça do Rio | entrou | direto no navegador, tela "autenticacao-certificado", perfil Advogado |
+| Processo Judicial Eletrônico (Rio e 1ª Região do Trabalho) | não entrou | programa local de assinatura (PJeOffice, no endereço local 8800) |
+| e-SAJ de São Paulo | não entrou | a página pediu o Web Signer e o Google Chrome |
+| Superior Tribunal de Justiça | não entrou | só achou "Cadastrar com certificado digital", que NÃO é entrar |
+
+No eproc, o certificado troca login e senha, mas NÃO dispensa o segundo fator. O código tem de ser o da conta do TITULAR do certificado; código de outra conta é tentativa falha. Na tela do código, nunca marcar "Não usar o 2FA neste dispositivo e navegador" (eproc do Rio e de São Paulo) nem a caixa de liberar dispositivo (eproc da 2ª Região).
+
 Enquanto a medição de um portal não disser que o certificado entra ali, a entrada nesse portal continua por senha e segundo fator. [Não verificado: como cada tribunal aceita o certificado.]
 
 ## Login recusado
