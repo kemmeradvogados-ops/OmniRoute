@@ -34,7 +34,7 @@ A habilidade `extensao-justica` é a referência final sobre o custo de cada fer
 | Entrar em cada portal | `acesso-pje`, `acesso-esaj`, `acesso-eproc`, `acesso-portal-de-servicos`, `acesso-stj`, `acesso-stf` |
 | Acesso íntegra do eproc | `eproc-codigo-da-integra` |
 | Código do autenticador | `segundo-fator` |
-| Senha e semente | `cofre-de-credenciais` |
+| Senha, semente e certificado digital | `cofre-de-credenciais` |
 | Intimações e prazos | `ciencia-e-prazos`, `avisos-e-prazos` |
 | Algo falhou | `diagnostico-da-extensao` |
 | Versão nova | `atualizar-extensao` |

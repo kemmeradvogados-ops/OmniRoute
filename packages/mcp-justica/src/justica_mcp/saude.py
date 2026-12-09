@@ -100,7 +100,8 @@ SITUACAO_DO_RELOGIO = {
 
 def saude_do_terminal(*, cofre: Any = None, pares: Optional[list] = None,
                       configs: Optional[list] = None, com_relogio: bool = True,
-                      oculto: bool = True, abrir: Optional[Callable] = None) -> int:
+                      oculto: bool = True, abrir: Optional[Callable] = None,
+                      certificado: Any = None) -> int:
     from .core.acesso import portais_configurados
     from .core.cofre import Cofre
     from .credenciais import _pares_esperados
@@ -128,6 +129,25 @@ def saude_do_terminal(*, cofre: Any = None, pares: Optional[list] = None,
             print("            normal se os portais dividem um cadastro; defeito se")
             print("            os cadastros sao distintos. Veja no aplicativo se ha uma")
             print("            entrada ou duas.")
+
+    print("\n  CERTIFICADO DIGITAL")
+    try:
+        from .core.certificado import GuardaDoCertificado
+
+        cert = (certificado or GuardaDoCertificado()).situacao()
+    except Exception as exc:
+        cert = {"guardado": False, "motivo": f"cofre indisponivel ({type(exc).__name__})"}
+    if not cert.get("guardado"):
+        print("    nenhum guardado (a entrada segue por senha e segundo fator)")
+    elif not cert.get("pronto"):
+        problemas += 1
+        print(f"    [PROBLEMA] {cert.get('motivo') or cert.get('aviso')}")
+    else:
+        if cert.get("aviso"):
+            problemas += 1
+        marca = "[ATENCAO]" if cert.get("aviso") else "[ok]     "
+        print(f"    {marca} {cert['titular']}, valido ate {cert['valido_ate']}"
+              + (f" ({cert['aviso']})" if cert.get("aviso") else ""))
 
     if com_relogio:
         print("\n  RELOGIO, contra o servidor de cada portal (tela de entrada, sem login)")

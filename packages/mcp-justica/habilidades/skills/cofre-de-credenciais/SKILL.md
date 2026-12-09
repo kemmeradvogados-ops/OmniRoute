@@ -1,6 +1,6 @@
 ---
 name: cofre-de-credenciais
-description: Cofre de credenciais da extensão Justiça, pelo comando justica-credenciais. Serve para ver o que está guardado, gravar ou trocar login, senha e semente do autenticador, conferir a semente e remover. Use quando o advogado falar em senha do tribunal, credencial, cofre, "trocar a senha", "cadastrar o autenticador", "a extensão diz que falta credencial", ou quando um login for recusado por "usuário ou senha inválidos".
+description: Cofre de credenciais da extensão Justiça, pelo comando justica-credenciais. Serve para ver o que está guardado, gravar ou trocar login, senha e semente do autenticador, conferir a semente e remover, e guardar o certificado digital A1 do escritório. Use quando o advogado falar em senha do tribunal, credencial, cofre, "trocar a senha", "cadastrar o autenticador", "certificado digital", "certificado A1", ".pfx", "a extensão diz que falta credencial", ou quando um login for recusado por "usuário ou senha inválidos".
 ---
 
 # Cofre de credenciais
@@ -29,6 +29,23 @@ Na pasta `packages\mcp-justica` da máquina do escritório. No Windows, o comand
 - **Carregar da planilha da banca**: `.venv\Scripts\justica-credenciais importar --planilha` seguido do caminho do arquivo; com `--simular`, só mostra o que faria.
 
 Troque `TJRJ` e `eproc` pelo par do caso.
+
+## Certificado digital A1
+
+O escritório tem um certificado A1 de um sócio, que autorizou o uso para **entrar e ler** andamentos e processos. Pela extensão, o certificado nunca assina, nunca protocola e nunca recebe intimação; protocolar é ato do advogado. Todo acesso com ele fica registrado no tribunal em nome do titular.
+
+- Guardar: `justica-credenciais certificado-guardar --arquivo C:\caminho\do\certificado.pfx`. A senha do certificado é digitada no terminal (ou em janela, com `--janela`), nunca na conversa. O arquivo é aberto com ela antes de gravar: senha errada ou certificado vencido não entram no cofre.
+- Conferir: `justica-credenciais certificado-situacao` mostra titular e validade, nunca a senha nem o número de cadastro. O `justica-portal saude` também mostra, e avisa a 30 dias do vencimento.
+- Apagar: `justica-credenciais certificado-remover`. O arquivo .pfx no computador não é tocado.
+- O cofre guarda o CAMINHO do arquivo: se o .pfx mudar de pasta, guarde de novo.
+
+O arquivo .pfx e a senha não se mandam ao Claude, nem anexados: o certificado é usado só no computador do escritório.
+
+### Medição antes de virar a primeira forma de entrada
+
+`justica-portal medir-certificado --confirmo-acesso-com-certificado` abre cada portal do `.env` num navegador visível, com o certificado oferecido. Quem clica é a pessoa, na opção de certificado; o programa só observa e anota o mecanismo (direto no navegador, programa local de assinatura como PJeOffice ou Web Signer, ou gov.br), o botão clicado e as origens que pediram certificado sem tê-lo. Depois de entrar, a pessoa fecha a janela, sem abrir intimação nem processo, e responde se entrou. O resultado fica em `medicoes-certificado.json`, na pasta de estado.
+
+Enquanto a medição de um portal não disser que o certificado entra ali, a entrada nesse portal continua por senha e segundo fator. [Não verificado: como cada tribunal aceita o certificado.]
 
 ## Login recusado
 

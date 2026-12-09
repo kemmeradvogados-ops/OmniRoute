@@ -388,6 +388,66 @@ def cmd_remover(cofre: Cofre, tribunal: str, sistema: str,
     return 0
 
 
+def cmd_certificado_guardar(arquivo: str, janela: bool, backend=None,
+                            pedir=None) -> int:
+    """Guarda o certificado A1 do escritorio: caminho e senha no cofre.
+
+    A senha e digitada aqui, no terminal ou na janela, e nunca na conversa com
+    o Claude. O arquivo e aberto com ela ANTES de gravar: senha errada ou
+    certificado vencido nao entram no cofre.
+    """
+    from .core.certificado import CertificadoInvalido, GuardaDoCertificado
+
+    print("=" * LARGURA)
+    print("GUARDAR O CERTIFICADO DIGITAL".center(LARGURA))
+    print("=" * LARGURA)
+    print("Uso autorizado: entrar e ler. O certificado nao assina, nao protocola")
+    print("e nao recebe intimacao pela extensao. Todo acesso com ele fica")
+    print("registrado no tribunal em nome do TITULAR.\n")
+    senha = (pedir or pedir_segredo)("Senha do certificado", janela,
+                                     confirmar=False)
+    if not senha:
+        print("  Nada foi gravado.")
+        return 1
+    try:
+        dados = GuardaDoCertificado(backend).guardar(arquivo, senha)
+    except CertificadoInvalido as exc:
+        print(f"\n  Nada foi gravado: {exc}.")
+        return 1
+    print(f"\n  Guardado. Titular: {dados.titular}.")
+    print(f"  Emitido por: {dados.emissor}.")
+    print(f"  Valido ate {dados.valido_ate:%d/%m/%Y}.")
+    print("  O arquivo continua onde esta; o cofre guarda o caminho e a senha.")
+    print("  Se o arquivo mudar de pasta, guarde de novo.")
+    return 0
+
+
+def cmd_certificado_situacao(backend=None) -> int:
+    from .core.certificado import GuardaDoCertificado
+
+    s = GuardaDoCertificado(backend).situacao()
+    if not s["guardado"]:
+        print("  Nenhum certificado guardado. Use `certificado-guardar`.")
+        return 1
+    if not s["pronto"]:
+        print(f"  Certificado guardado, mas NAO pronto: {s['motivo']}.")
+        return 1
+    print(f"  Certificado pronto. Titular: {s['titular']}. Arquivo: {s['arquivo']}.")
+    print(f"  Valido ate {s['valido_ate']} ({s['dias_restantes']} dia(s)).")
+    if s["aviso"]:
+        print(f"  ATENCAO: {s['aviso']}.")
+    return 0
+
+
+def cmd_certificado_remover(backend=None) -> int:
+    from .core.certificado import GuardaDoCertificado
+
+    apagados = GuardaDoCertificado(backend).remover()
+    print("  Apagado do cofre: " + (", ".join(apagados) if apagados else "nada"))
+    print("  O arquivo .pfx no computador nao foi tocado.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         prog="justica-credenciais",
@@ -421,6 +481,16 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--tribunal", required=True)
     r.add_argument("--sistema", required=True)
 
+    cg = sub.add_parser("certificado-guardar",
+                        help="guarda o certificado A1 (.pfx): caminho e senha no cofre")
+    cg.add_argument("--arquivo", required=True, help="caminho do arquivo .pfx")
+    cg.add_argument("--janela", action="store_true",
+                    help="pede a senha numa janela, que aceita colar")
+    sub.add_parser("certificado-situacao",
+                   help="titular e validade do certificado guardado, nunca a senha")
+    sub.add_parser("certificado-remover",
+                   help="apaga do cofre o caminho e a senha do certificado")
+
     args = p.parse_args(argv)
     try:
         cofre = Cofre()
@@ -446,6 +516,12 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
+    if args.comando == "certificado-guardar":
+        return cmd_certificado_guardar(args.arquivo, args.janela)
+    if args.comando == "certificado-situacao":
+        return cmd_certificado_situacao()
+    if args.comando == "certificado-remover":
+        return cmd_certificado_remover()
     if args.comando == "listar":
         return cmd_listar(cofre)
     if args.comando == "importar":

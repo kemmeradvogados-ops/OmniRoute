@@ -127,6 +127,20 @@ def main(argv: list[str] | None = None) -> int:
     av.add_argument("--visivel", action="store_true",
                     help="mostra a janela do navegador (tjrj)")
 
+    mc = sub.add_parser(
+        "medir-certificado",
+        help="abre cada portal VISIVEL com o certificado digital oferecido e "
+             "observa como a pessoa entra; o programa nao clica",
+    )
+    mc.add_argument("--tribunal", default="", dest="tribunal_do_certificado",
+                    help="so este tribunal; sem ele, todos os portais do .env")
+    mc.add_argument("--sistema", default="", dest="sistema_do_certificado")
+    mc.add_argument("--espera", type=int, default=300, dest="espera_do_certificado",
+                    help="segundos para entrar e fechar a janela (padrao 300)")
+    mc.add_argument("--confirmo-acesso-com-certificado", action="store_true",
+                    dest="confirmo_certificado",
+                    help="o acesso fica registrado em nome do titular")
+
     cu = sub.add_parser(
         "custas",
         help="onde se emite a guia, atos e valores de tabela da pesquisa de "
@@ -527,6 +541,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.comando not in ("reconhecer", "mapear", "mapear-tribunais",
                                 "portas-nacionais", "avisos",
                                 "conferir-arquivos", "saude", "custas",
+                                "medir-certificado",
                                 "reindexar", "ambiente",
                                 "leituras", "sondar", "protocolo",
                                 "repor-config", "estrutura", "telas", "tela",
@@ -630,6 +645,14 @@ def main(argv: list[str] | None = None) -> int:
             return conferencia.conferir_do_terminal(
                 args.tribunal_da_conferencia, args.sistema_da_conferencia,
                 args.arquivos)
+        if args.comando == "medir-certificado":
+            from . import medicao_certificado
+
+            return medicao_certificado.medir_do_terminal(
+                tribunal=args.tribunal_do_certificado,
+                sistema=args.sistema_do_certificado,
+                confirmado=args.confirmo_certificado,
+                espera=args.espera_do_certificado)
         if args.comando == "custas":
             from . import custas
 
