@@ -71,16 +71,57 @@ def _nome_comum(nome) -> str:
     return atributos[0].value if atributos else ""
 
 
-def ler(caminho: str | Path, senha: str) -> Dados:
-    """Abre o .pfx com a senha e devolve o que se pode mostrar."""
+def _abrir(caminho: str | Path, senha: str) -> tuple:
+    """(chave, certificado, cadeia) do .pfx.
+
+    Primeira medicao em campo, 09/12/2026: o certificado do escritorio veio
+    gravado no padrao antigo (codificacao BER), e a biblioteca avisa, em
+    ingles, que um dia pode recusar. O aviso nao e erro e confundia quem le
+    a tela; fica silenciado so aqui, so para essa mensagem.
+    """
+    import warnings
+
     from cryptography.hazmat.primitives.serialization import pkcs12
 
     arquivo = Path(caminho)
     if not arquivo.is_file():
         raise CertificadoInvalido("arquivo do certificado não encontrado")
-    try:
-        chave, certificado, _ = pkcs12.load_key_and_certificates(
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message=".*could not be parsed as DER.*")
+        return pkcs12.load_key_and_certificates(
             arquivo.read_bytes(), (senha or "").encode("utf-8"))
+
+
+def modernizado(caminho: str | Path, senha: str) -> bytes:
+    """O mesmo certificado, regravado EM MEMORIA com protecao atual.
+
+    Primeira medicao em campo, 09/12/2026: o navegador recusou o arquivo do
+    escritorio com "Unsupported TLS certificate ... deprecated by OpenSSL".
+    Certificado exportado pelo Windows ou pela autoridade certificadora costuma
+    vir protegido por algoritmo antigo, que a versao atual do OpenSSL nao abre.
+    Aqui ele e regravado com AES-256 e PBKDF2, com a MESMA senha, e so em
+    memoria: nenhuma copia nova vai para o disco, e o arquivo original nao e
+    tocado.
+    """
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.serialization import PrivateFormat, pkcs12
+
+    chave, certificado, cadeia = _abrir(caminho, senha)
+    protecao = (PrivateFormat.PKCS12.encryption_builder()
+                .kdf_rounds(100000)
+                .key_cert_algorithm(pkcs12.PBES.PBESv2SHA256AndAES256CBC)
+                .hmac_hash(hashes.SHA256())
+                .build((senha or "").encode("utf-8")))
+    return pkcs12.serialize_key_and_certificates(
+        None, chave, certificado, cadeia or None, protecao)
+
+
+def ler(caminho: str | Path, senha: str) -> Dados:
+    """Abre o .pfx com a senha e devolve o que se pode mostrar."""
+    try:
+        chave, certificado, _ = _abrir(caminho, senha)
+    except CertificadoInvalido:
+        raise
     except ValueError as exc:
         # A biblioteca nao separa senha errada de arquivo estragado; dizer so
         # "senha errada" mandaria a pessoa redigitar um arquivo que nao abre.
@@ -174,12 +215,16 @@ class GuardaDoCertificado:
                 return []
         except CertificadoInvalido:
             return []
+        try:
+            pfx = modernizado(caminho, senha)
+        except (CertificadoInvalido, ValueError):
+            return []
         vistas, saida = set(), []
         for origem in origens:
             origem = origem_de(origem)
             if origem and origem not in vistas:
                 vistas.add(origem)
-                saida.append({"origin": origem, "pfxPath": caminho,
+                saida.append({"origin": origem, "pfx": pfx,
                               "passphrase": senha})
         return saida
 

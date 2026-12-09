@@ -18,7 +18,7 @@ SENHA = "senha-de-teste"
 NUMERO = "00000000000"
 
 
-def _pfx(caminho, dias=200, comecou=-1, senha=SENHA):
+def _pfx(caminho, dias=200, comecou=-1, senha=SENHA, antigo=False):
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
@@ -36,9 +36,15 @@ def _pfx(caminho, dias=200, comecou=-1, senha=SENHA):
             .not_valid_before(agora + timedelta(days=comecou))
             .not_valid_after(agora + timedelta(days=dias))
             .sign(chave, hashes.SHA256()))
+    if antigo:
+        # O padrao antigo que o certificado do escritorio trouxe: 3DES e SHA-1.
+        protecao = (serialization.PrivateFormat.PKCS12.encryption_builder()
+                    .key_cert_algorithm(pkcs12.PBES.PBESv1SHA1And3KeyTripleDESCBC)
+                    .hmac_hash(hashes.SHA1()).build(senha.encode()))
+    else:
+        protecao = serialization.BestAvailableEncryption(senha.encode())
     caminho.write_bytes(pkcs12.serialize_key_and_certificates(
-        b"teste", chave, cert, None,
-        serialization.BestAvailableEncryption(senha.encode())))
+        b"teste", chave, cert, None, protecao))
     return caminho
 
 
@@ -125,7 +131,31 @@ def test_para_o_navegador_so_https_uma_vez_por_origem(tmp_path):
                             "http://inseguro.jus.br/", "lixo"])
     assert [c["origin"] for c in r] == ["https://eproc.jfrj.jus.br"]
     assert r[0]["passphrase"] == SENHA
+    assert "pfxPath" not in r[0]
     assert repr(g) == "GuardaDoCertificado(<cofre do sistema>)"
+
+
+# Identificadores do PBES2 e do AES-256-CBC, como aparecem no arquivo.
+_PBES2 = bytes.fromhex("2a864886f70d01050d")
+_AES256 = bytes.fromhex("60864801650304012a")
+_3DES_SHA1 = bytes.fromhex("2a864886f70d010c0103")
+
+
+def test_certificado_antigo_vai_ao_navegador_regravado_e_o_arquivo_fica_igual(tmp_path):
+    """Primeira medicao em campo, 09/12/2026: 'Unsupported TLS certificate'."""
+    arquivo = _pfx(tmp_path / "antigo.pfx", antigo=True)
+    original = arquivo.read_bytes()
+    assert _3DES_SHA1 in original
+    g = ct.GuardaDoCertificado(_Cofre())
+    g.guardar(arquivo, SENHA)
+    entrega = g.para_o_navegador(["https://eproc.jfrj.jus.br"])[0]["pfx"]
+    assert _PBES2 in entrega and _AES256 in entrega
+    assert _3DES_SHA1 not in entrega
+    assert arquivo.read_bytes() == original
+    assert ct.ler(arquivo, SENHA).titular == "FULANO DE TAL"
+    from cryptography.hazmat.primitives.serialization import pkcs12
+    _, cert, _ = pkcs12.load_key_and_certificates(entrega, SENHA.encode())
+    assert ct._nome_sem_numero(ct._nome_comum(cert.subject)) == "FULANO DE TAL"
 
 
 # ------------------------------------------------------------ comando de guardar
@@ -251,6 +281,7 @@ def test_observa_programa_local_e_clique(guarda, tmp_path):
     assert r["cliques"][0]["href"] == "/eproc/login"
     assert "https://eproc.jfrj.jus.br" in r["origens_com_certificado"]
     assert entregues[0][0]["passphrase"] == SENHA
+    assert isinstance(entregues[0][0]["pfx"], bytes)
 
 
 def test_origem_que_pede_sem_ter_entra_na_proxima_rodada(guarda, tmp_path):
